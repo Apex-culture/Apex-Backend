@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   evaluateQuizAnswers,
   QUIZ_PASS_THRESHOLD_PERCENT,
-} from '../src/utils/quizScoring';
+} from '../src/shared/utils/quizScoring';
 
 const SAMPLE_QUESTIONS = [
   { id: 'q1', correct_index: 1, explanation: 'Giải thích 1' },

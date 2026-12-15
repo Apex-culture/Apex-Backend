@@ -262,6 +262,7 @@ model User {
 
   badges        UserBadge[]
   contributions ContributionSubmission[]
+  feedbacks     SupportFeedback[]
 
   @@map("users")
 }
@@ -307,4 +308,23 @@ model ContributionSubmission {
   @@index([status])
   @@index([submitted_by_id])
   @@map("contributions")
+}
+
+// ============================================================================
+// 6. SUPPORT & COMMUNITY FEEDBACK (Trợ giúp & Phản hồi chỉnh sửa tư liệu)
+// ============================================================================
+
+model SupportFeedback {
+  id         String   @id @default(cuid())
+  user_id    String?
+  message    String   @db.Text
+  category   String   @default("content_feedback") // 'content_feedback' | 'bug_report' | 'general'
+  status     String   @default("OPEN")             // 'OPEN' | 'RESOLVED'
+  created_at DateTime @default(now())
+
+  user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([user_id])
+  @@map("support_feedbacks")
 }

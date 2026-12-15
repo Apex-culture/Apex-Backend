@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   matchesVietnameseQuery,
   normalizeVietnamese,
-} from '../src/utils/vietnameseSearch';
+} from '../src/shared/utils/vietnameseSearch';
 
 describe('vietnameseSearch', () => {
   it('normalizes Vietnamese diacritics including đ/Đ', () => {

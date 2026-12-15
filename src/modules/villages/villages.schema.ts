@@ -44,10 +44,7 @@ export const createVillageSchema = z.object({
   gallery: z.array(z.string()).default([]),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
-  map_pos: z.object({
-    x: z.number().min(0).max(100),
-    y: z.number().min(0).max(100),
-  }),
+  map_pos: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }),
   pin_variant: z.enum(['jade', 'gold']).default('jade'),
   history_timeline: z.array(historicalMilestoneSchema).default([]),
   sources: z.array(sourceCitationSchema).default([]),

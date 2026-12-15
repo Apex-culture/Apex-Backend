@@ -1,11 +1,11 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
-import { signAccessToken } from '../src/middleware/auth.middleware';
+import { signAccessToken } from '../src/shared/middleware/auth.middleware';
 
 const app = createApp();
 
-describe('Apex Backend HTTP & Security Guardrails', () => {
+describe('Apex Backend 5 Role Gateways & Security Guardrails', () => {
   it('GET /health returns 200 with Apex mission metadata', async () => {
     const res = await request(app).get('/health');
     expect(res.status).toBe(200);
@@ -13,30 +13,44 @@ describe('Apex Backend HTTP & Security Guardrails', () => {
     expect(res.body.data.service).toBe('apex-backend');
   });
 
-  it('returns 401 when accessing /api/v1/admin/dashboard without token', async () => {
-    const res = await request(app).get('/api/v1/admin/dashboard');
+  it('Public Gateway: GET /api/v1/support/faqs is accessible without login', async () => {
+    const res = await request(app).get('/api/v1/support/faqs');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.data.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Explorer Gateway: GET /api/v1/explorer/saved requires JWT (401)', async () => {
+    const res = await request(app).get('/api/v1/explorer/saved');
     expect(res.status).toBe(401);
-    expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
 
-  it('returns 403 when non-admin user accesses /api/v1/admin/dashboard', async () => {
+  it('Contributor Gateway: GET /api/v1/contributor/contributions requires JWT (401)', async () => {
+    const res = await request(app).get('/api/v1/contributor/contributions');
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('Admin Gateway: returns 401 without token and 403 for explorer role', async () => {
+    const noAuth = await request(app).get('/api/v1/admin/dashboard');
+    expect(noAuth.status).toBe(401);
+
     const explorerToken = signAccessToken({
       sub: 'user-explorer-1',
       email: 'explorer@apex-heritage.vn',
       role: 'explorer',
     });
 
-    const res = await request(app)
+    const forbidden = await request(app)
       .get('/api/v1/admin/dashboard')
       .set('Authorization', `Bearer ${explorerToken}`);
-
-    expect(res.status).toBe(403);
-    expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe('FORBIDDEN');
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body.error.code).toBe('FORBIDDEN');
   });
 
-  it('blocks admin from creating PUBLISHED artisan when consent_verified is false (422)', async () => {
+  it('Ethical Guardrail: blocks admin creating PUBLISHED artisan when consent_verified is false (422)', async () => {
     const adminToken = signAccessToken({
       sub: 'user-admin-1',
       email: 'admin@apex-heritage.vn',
@@ -71,7 +85,7 @@ describe('Apex Backend HTTP & Security Guardrails', () => {
     expect(res.body.error.code).toBe('ETHICAL_GUARDRAIL_BLOCKED');
   });
 
-  it('returns 400 validation error for invalid register payload', async () => {
+  it('Auth Gateway: returns 400 validation error for invalid register payload', async () => {
     const res = await request(app).post('/api/v1/auth/register').send({
       name: 'A',
       email: 'not-an-email',

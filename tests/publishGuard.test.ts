@@ -3,7 +3,7 @@ import {
   canPublishArtisan,
   canPublishContribution,
   isPubliclyVisibleArtisan,
-} from '../src/utils/publishGuard';
+} from '../src/shared/guards/publishGuard';
 
 describe('publishGuard (craft-heritage-guardrails)', () => {
   it('blocks publishing artisan when consent_verified is false', () => {

@@ -48,11 +48,18 @@ flowchart LR
 | `GET` | `/api/v1/learning/badges` | Public | Danh sách Huy hiệu Di sản |
 | `GET` | `/api/v1/quizzes` | Public | Danh sách câu hỏi trắc nghiệm (`?village_id=...`) |
 | `POST` | `/api/v1/quizzes/:villageId/submit` | Optional Auth | Chấm điểm Quiz (`>= 80%` mở khóa Huy hiệu & cộng điểm nếu đã đăng nhập) |
-| `GET` | `/api/v1/contributions/mine` | Authenticated | Danh sách tư liệu đã đóng góp |
-| `POST` | `/api/v1/contributions` | Authenticated | Gửi tư liệu đóng góp cộng đồng (mặc định `PENDING`) |
-| `POST` | `/api/v1/users/me/saved-villages/:villageId` | Authenticated | Lưu / bỏ lưu làng nghề yêu thích |
-| `POST` | `/api/v1/users/me/saved-media/:mediaId` | Authenticated | Lưu / bỏ lưu tư liệu thư viện |
-| `POST` | `/api/v1/users/me/learning-packs/:packId/complete` | Authenticated | Đánh dấu hoàn thành bộ thẻ học (+20 điểm) |
+| `GET` | `/api/v1/support/faqs` | Public | Danh sách câu hỏi thường gặp (FAQ) |
+| `GET` | `/api/v1/explorer/saved` | Authenticated | Danh sách làng nghề & tư liệu đã lưu |
+| `POST` | `/api/v1/explorer/saved/villages/:villageId` | Authenticated | Lưu / bỏ lưu làng nghề yêu thích |
+| `POST` | `/api/v1/explorer/saved/media/:mediaId` | Authenticated | Lưu / bỏ lưu tư liệu thư viện |
+| `GET` | `/api/v1/explorer/history` | Authenticated | Lịch sử khám phá làng nghề |
+| `POST` | `/api/v1/explorer/history/villages/:villageId` | Authenticated | Ghi nhận đã ghé thăm làng nghề |
+| `GET` | `/api/v1/explorer/achievements` | Authenticated | Tiến độ & danh sách Huy hiệu Di sản |
+| `POST` | `/api/v1/explorer/learning-packs/:packId/complete` | Authenticated | Đánh dấu hoàn thành bộ thẻ học (+20 điểm) |
+| `POST` | `/api/v1/explorer/feedback` | Authenticated | Gửi phản hồi chỉnh sửa tư liệu / báo lỗi |
+| `GET` | `/api/v1/contributor/contributions` | Authenticated | Danh sách tư liệu đã đóng góp |
+| `POST` | `/api/v1/contributor/contributions` | Authenticated | Gửi tư liệu đóng góp cộng đồng (mặc định `PENDING`) |
+| `GET` | `/api/v1/admin/feedback` | `admin` | Hộp thư phản hồi từ cộng đồng |
 | `GET` | `/api/v1/admin/dashboard` | `admin` | Thống kê tổng quan CMS |
 | `GET/POST/PATCH/DELETE` | `/api/v1/admin/villages` | `admin` | Quản trị làng nghề |
 | `GET/POST/PATCH` | `/api/v1/admin/artisans` | `admin` | Quản trị hồ sơ nghệ nhân (Assisted CMS) |
