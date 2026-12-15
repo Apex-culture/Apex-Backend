@@ -32,6 +32,7 @@ enum ContributionType {
 
 enum UserRole {
   explorer
+  teacher
   contributor
   admin
 }

@@ -30,3 +30,4 @@ export const moderateContributionSchema = z.object({
 export const toggleConsentSchema = z.object({
   consent_verified: z.boolean(),
 });
+

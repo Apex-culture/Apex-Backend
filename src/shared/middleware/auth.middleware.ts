@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import { sendError } from '../utils/apiResponse';
 
-export type JwtRole = 'explorer' | 'contributor' | 'admin';
+export type JwtRole = 'explorer' | 'teacher' | 'contributor' | 'admin';
 
 export interface AuthPayload {
   sub: string;

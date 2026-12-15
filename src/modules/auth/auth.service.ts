@@ -50,7 +50,7 @@ export const authService = {
     name: string;
     email: string;
     password: string;
-    role: 'explorer' | 'contributor';
+    role: 'explorer' | 'teacher' | 'contributor';
   }) {
     const existing = await prisma.user.findUnique({ where: { email: input.email } });
     if (existing) return { error: 'EMAIL_EXISTS' as const };

@@ -25,3 +25,4 @@ export const createArtisanSchema = z.object({
 });
 
 export const updateArtisanSchema = createArtisanSchema.partial();
+
