@@ -1,0 +1,310 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS — Đồng bộ với @apex/shared (Apex-Frontend) & craft-heritage-guardrails
+// ============================================================================
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REVISION_REQUESTED
+  REJECTED
+  PUBLISHED
+}
+
+enum ContributionType {
+  video
+  photo
+  interview
+}
+
+enum UserRole {
+  explorer
+  contributor
+  admin
+}
+
+// ============================================================================
+// 1. VILLAGES & CRAFT STEPS (Làng nghề & Quy trình thủ công)
+// ============================================================================
+
+model Village {
+  id                String        @id @default(cuid())
+  slug              String        @unique
+  name              String
+  province          String
+  district          String
+  region            String        // 'Miền Bắc' | 'Miền Trung' | 'Miền Nam'
+  category          String        // 'Gốm' | 'Mộc' | 'Dệt' | 'Tranh' | 'Đá'
+  heritage_age      String
+  short_description String
+  overview          String        @db.Text
+  cultural_meaning  String        @db.Text
+  hero_image        String
+  gallery           Json          @default("[]") // string[]
+  lat               Float
+  lng               Float
+  map_pos           Json          // { x: number, y: number }
+  pin_variant       String        @default("jade") // 'jade' | 'gold'
+  history_timeline  Json          @default("[]") // HistoricalMilestone[]
+  sources           Json          @default("[]") // SourceCitation[]
+  status            PublishStatus @default(DRAFT)
+  featured          Boolean       @default(false)
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
+
+  craft_steps     CraftStep[]
+  artisans        Artisan[]
+  glossary_terms  GlossaryTerm[]
+  library_media   LibraryMediaItem[]
+  learning_packs  LearningPack[]
+  quiz_questions  QuizQuestion[]
+  badges          HeritageBadge[]
+  contributions   ContributionSubmission[]
+
+  @@index([region])
+  @@index([category])
+  @@index([status])
+  @@index([featured])
+  @@map("villages")
+}
+
+model CraftStep {
+  id               String   @id @default(cuid())
+  village_id       String
+  step_order       Int
+  title            String
+  short_label      String
+  description      String   @db.Text
+  media_url        String
+  attribution_name String
+  consent_verified Boolean  @default(false)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  village Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
+
+  @@unique([village_id, step_order])
+  @@index([village_id])
+  @@map("craft_steps")
+}
+
+// ============================================================================
+// 2. ARTISANS (Hồ sơ Nghệ nhân — bắt buộc consent_verified & attribution_name)
+// ============================================================================
+
+model Artisan {
+  id                     String        @id @default(cuid())
+  village_id             String
+  village_name           String
+  attribution_name       String
+  honorific_title        String
+  years_of_craft         Int
+  avatar_url             String
+  quote                  String        @db.Text
+  bio                    String        @db.Text
+  story_title            String
+  story_excerpt          String        @db.Text
+  video_url              String
+  video_duration         String
+  video_subtitle_preview String        @db.Text
+  workshop_address       String
+  etiquette_notes        Json          @default("[]") // string[]
+  consent_verified       Boolean       @default(false)
+  consent_signed_date    String?
+  status                 PublishStatus @default(DRAFT)
+  created_at             DateTime      @default(now())
+  updated_at             DateTime      @updatedAt
+
+  village       Village            @relation(fields: [village_id], references: [id], onDelete: Cascade)
+  library_media LibraryMediaItem[]
+
+  @@index([village_id])
+  @@index([status, consent_verified])
+  @@map("artisans")
+}
+
+// ============================================================================
+// 3. GLOSSARY & DIGITAL HERITAGE LIBRARY (Từ điển thuật ngữ & Thư viện số)
+// ============================================================================
+
+model GlossaryTerm {
+  id              String   @id @default(cuid())
+  village_id      String
+  term            String
+  category        String   // 'Kỹ thuật' | 'Nguyên liệu' | 'Công cụ' | 'Phong tục'
+  definition      String   @db.Text
+  example_context String   @db.Text
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  village Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
+
+  @@index([village_id])
+  @@index([category])
+  @@map("glossary_terms")
+}
+
+model LibraryMediaItem {
+  id               String   @id @default(cuid())
+  village_id       String
+  village_name     String
+  artisan_id       String?
+  title            String
+  subtitle         String
+  type             String   // 'Video' | 'Hình ảnh' | 'Tài liệu'
+  topic            String   // 'Lịch sử' | 'Phong tục' | 'Thuật ngữ' | 'Quy trình'
+  thumbnail_url    String
+  duration         String?
+  source_citation  String
+  attribution_name String
+  summary          String   @db.Text
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  village Village  @relation(fields: [village_id], references: [id], onDelete: Cascade)
+  artisan Artisan? @relation(fields: [artisan_id], references: [id], onDelete: SetNull)
+
+  @@index([village_id])
+  @@index([type])
+  @@index([topic])
+  @@map("library_media")
+}
+
+// ============================================================================
+// 4. LEARNING PACKS, QUIZZES & HERITAGE BADGES (Học tập tương tác)
+// ============================================================================
+
+model LearningPack {
+  id                String   @id @default(cuid())
+  village_id        String
+  village_slug      String
+  village_name      String
+  title             String
+  estimated_minutes Int
+  badge_id          String
+  cards             Json     @default("[]") // KnowledgeCard[]
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  village Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
+
+  @@index([village_id])
+  @@index([village_slug])
+  @@map("learning_packs")
+}
+
+model QuizQuestion {
+  id             String   @id @default(cuid())
+  village_id     String
+  category_label String
+  question       String   @db.Text
+  options        Json     // [string, string, string, string]
+  correct_index  Int
+  explanation    String   @db.Text
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  village Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
+
+  @@index([village_id])
+  @@map("quiz_questions")
+}
+
+model HeritageBadge {
+  id               String   @id @default(cuid())
+  village_id       String
+  name             String
+  subtitle         String
+  icon_key         String   // 'pottery' | 'gate' | 'fan' | 'lotus' | 'stone' | 'silk'
+  points           Int      @default(50)
+  requirement_text String
+  created_at       DateTime @default(now())
+
+  village     Village     @relation(fields: [village_id], references: [id], onDelete: Cascade)
+  user_badges UserBadge[]
+
+  @@index([village_id])
+  @@map("heritage_badges")
+}
+
+// ============================================================================
+// 5. USERS, USER BADGES & ASSISTED CONTRIBUTIONS (Người dùng & Đóng góp CMS)
+// ============================================================================
+
+model User {
+  id                  String   @id @default(cuid())
+  name                String
+  handle              String   @unique
+  email               String   @unique
+  password_hash       String
+  role                UserRole @default(explorer)
+  avatar_initials     String
+  points              Int      @default(0)
+  completed_lessons   Json     @default("[]") // string[] (LearningPack IDs)
+  saved_village_ids   Json     @default("[]") // string[]
+  saved_media_ids     Json     @default("[]") // string[]
+  visited_village_ids Json     @default("[]") // string[]
+  created_at          DateTime @default(now())
+  updated_at          DateTime @updatedAt
+
+  badges        UserBadge[]
+  contributions ContributionSubmission[]
+
+  @@map("users")
+}
+
+model UserBadge {
+  id         String   @id @default(cuid())
+  user_id    String
+  badge_id   String
+  village_id String
+  score      Int
+  earned_at  DateTime @default(now())
+
+  user  User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  badge HeritageBadge @relation(fields: [badge_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, badge_id])
+  @@index([user_id])
+  @@map("user_badges")
+}
+
+model ContributionSubmission {
+  id               String           @id @default(cuid())
+  title            String
+  description      String           @db.Text
+  village_id       String
+  village_name     String
+  type             ContributionType
+  media_url        String
+  attribution_name String
+  contributor_role String           // 'Nghệ nhân' | 'Cộng tác viên'
+  source_note      String           @db.Text
+  consent_verified Boolean          @default(false)
+  status           ModerationStatus @default(PENDING)
+  reviewer_note    String?          @db.Text
+  submitted_by_id  String?
+  submitted_at     DateTime         @default(now())
+  updated_at       DateTime         @updatedAt
+
+  village      Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
+  submitted_by User?   @relation(fields: [submitted_by_id], references: [id], onDelete: SetNull)
+
+  @@index([village_id])
+  @@index([status])
+  @@index([submitted_by_id])
+  @@map("contributions")
+}
