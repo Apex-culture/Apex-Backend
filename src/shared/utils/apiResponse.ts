@@ -39,3 +39,40 @@ export function sendError(
   };
   return res.status(statusCode).json(payload);
 }
+
+export interface PaginationParams {
+  page: number;
+  limit: number;
+}
+
+export function parsePagination(
+  query: Record<string, unknown>,
+  defaultLimit = 20,
+  maxLimit = 100
+): PaginationParams {
+  const rawPage = Number(query.page);
+  const rawLimit = Number(query.limit);
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit >= 1
+      ? Math.min(Math.floor(rawLimit), maxLimit)
+      : defaultLimit;
+  return { page, limit };
+}
+
+export function paginateItems<T>(items: T[], page: number, limit: number) {
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * limit;
+  const data = items.slice(start, start + limit);
+  return {
+    data,
+    meta: {
+      page: safePage,
+      limit,
+      total,
+      totalPages,
+    },
+  };
+}

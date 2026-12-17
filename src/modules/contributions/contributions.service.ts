@@ -9,7 +9,20 @@ export const contributionsService = {
     });
   },
 
-  async create(payload: any, userId: string | null) {
+  async create(
+    payload: {
+      title: string;
+      description: string;
+      village_id: string;
+      village_name: string;
+      type: 'video' | 'photo' | 'interview';
+      media_url: string;
+      attribution_name: string;
+      contributor_role: string;
+      source_note: string;
+    },
+    userId: string | null
+  ) {
     const village = await prisma.village.findUnique({
       where: { id: payload.village_id },
       select: { id: true, name: true },
@@ -18,8 +31,16 @@ export const contributionsService = {
 
     const created = await prisma.contributionSubmission.create({
       data: {
-        ...payload,
+        title: payload.title,
+        description: payload.description,
+        village_id: payload.village_id,
         village_name: payload.village_name || village.name,
+        type: payload.type,
+        media_url: payload.media_url,
+        attribution_name: payload.attribution_name,
+        contributor_role: payload.contributor_role,
+        source_note: payload.source_note,
+        consent_verified: false,
         status: 'PENDING',
         submitted_by_id: userId,
       },
@@ -44,10 +65,13 @@ export const contributionsService = {
   },
 
   async toggleConsentAdmin(id: string, consentVerified: boolean) {
-    return prisma.contributionSubmission.update({
+    const target = await prisma.contributionSubmission.findUnique({ where: { id } });
+    if (!target) return { notFound: true as const };
+    const updated = await prisma.contributionSubmission.update({
       where: { id },
       data: { consent_verified: consentVerified },
     });
+    return { notFound: false as const, data: updated };
   },
 
   async moderateAdmin(

@@ -39,6 +39,7 @@ flowchart LR
 | `GET` | `/api/v1/auth/me` | Authenticated | Lấy thông tin người dùng & huy hiệu |
 | `GET` | `/api/v1/villages` | Public | Danh sách làng nghề `PUBLISHED` (lọc `region`, `category`, `featured`, `search` không dấu) |
 | `GET` | `/api/v1/villages/:slug` | Public | Chi tiết làng nghề kèm `craft_steps`, `artisans`, `glossary_terms` |
+| `GET` | `/api/v1/villages/:slug/narration` | Public | Luồng âm thanh thuyết minh AI tiếng Việt (`audio/mpeg`, có cache theo `slug`) |
 | `GET` | `/api/v1/artisans` | Public | Danh sách nghệ nhân (`PUBLISHED` & `consent_verified = true`) |
 | `GET` | `/api/v1/artisans/:id` | Public | Chi tiết hồ sơ nghệ nhân đã xuất bản |
 | `GET` | `/api/v1/glossary` | Public | Từ điển thuật ngữ nghề (lọc `village_id`, `category`, `search`) |
@@ -59,6 +60,9 @@ flowchart LR
 | `POST` | `/api/v1/explorer/feedback` | Authenticated | Gửi phản hồi chỉnh sửa tư liệu / báo lỗi |
 | `GET` | `/api/v1/contributor/contributions` | Authenticated | Danh sách tư liệu đã đóng góp |
 | `POST` | `/api/v1/contributor/contributions` | Authenticated | Gửi tư liệu đóng góp cộng đồng (mặc định `PENDING`) |
+| `POST` | `/api/v1/upload/signature` | `contributor` / `admin` | Cấp chữ ký Cloudinary Signed Upload (ảnh `jpg`/`png`/`webp`, video `mp4`) |
+| `POST` | `/api/v1/contributor/upload/signature` | `contributor` / `admin` | Alias cấp chữ ký Cloudinary Signed Upload trong gateway Contributor |
+| `POST` | `/api/v1/admin/upload/signature` | `admin` | Alias cấp chữ ký Cloudinary Signed Upload trong gateway Admin |
 | `GET` | `/api/v1/admin/feedback` | `admin` | Hộp thư phản hồi từ cộng đồng |
 | `GET` | `/api/v1/admin/dashboard` | `admin` | Thống kê tổng quan CMS |
 | `GET/POST/PATCH/DELETE` | `/api/v1/admin/villages` | `admin` | Quản trị làng nghề |

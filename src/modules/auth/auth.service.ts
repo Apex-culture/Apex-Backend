@@ -15,6 +15,22 @@ function makeHandle(email: string): string {
   return `@${base}_${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
+interface SerializedUserBadgeInput {
+  badge_id: string;
+  village_id?: string;
+  score?: number;
+  earned_at?: Date;
+  badge?: {
+    id: string;
+    village_id: string;
+    name: string;
+    subtitle: string;
+    icon_key: string;
+    points: number;
+    requirement_text: string;
+  };
+}
+
 export function serializeUser(user: {
   id: string;
   name: string;
@@ -27,8 +43,9 @@ export function serializeUser(user: {
   saved_village_ids: unknown;
   saved_media_ids: unknown;
   visited_village_ids: unknown;
-  badges?: Array<{ badge_id: string }>;
+  badges?: SerializedUserBadgeInput[];
 }) {
+  const userBadges = user.badges ?? [];
   return {
     id: user.id,
     name: user.name,
@@ -38,12 +55,34 @@ export function serializeUser(user: {
     avatar_initials: user.avatar_initials,
     points: user.points,
     completed_lessons: Array.isArray(user.completed_lessons) ? user.completed_lessons : [],
-    unlocked_badges: user.badges ? user.badges.map((b) => b.badge_id) : [],
+    unlocked_badges: userBadges.map((b) => b.badge_id),
+    badges: userBadges
+      .filter((b) => b.badge !== undefined)
+      .map((b) => ({
+        id: b.badge!.id,
+        village_id: b.badge!.village_id,
+        name: b.badge!.name,
+        subtitle: b.badge!.subtitle,
+        icon_key: b.badge!.icon_key,
+        points: b.badge!.points,
+        requirement_text: b.badge!.requirement_text,
+        score: b.score ?? null,
+        earned_at: b.earned_at ?? null,
+      })),
     saved_village_ids: Array.isArray(user.saved_village_ids) ? user.saved_village_ids : [],
     saved_media_ids: Array.isArray(user.saved_media_ids) ? user.saved_media_ids : [],
     visited_village_ids: Array.isArray(user.visited_village_ids) ? user.visited_village_ids : [],
   };
 }
+
+const badgeInclude = {
+  badges: {
+    include: {
+      badge: true,
+    },
+    orderBy: { earned_at: 'desc' as const },
+  },
+};
 
 export const authService = {
   async register(input: {
@@ -65,7 +104,7 @@ export const authService = {
         handle: makeHandle(input.email),
         avatar_initials: makeInitials(input.name),
       },
-      include: { badges: { select: { badge_id: true } } },
+      include: badgeInclude,
     });
 
     const token = signAccessToken({ sub: user.id, email: user.email, role: user.role });
@@ -75,7 +114,7 @@ export const authService = {
   async login(email: string, password: string) {
     const user = await prisma.user.findUnique({
       where: { email },
-      include: { badges: { select: { badge_id: true } } },
+      include: badgeInclude,
     });
     if (!user) return { error: 'INVALID_CREDENTIALS' as const };
 
@@ -89,7 +128,7 @@ export const authService = {
   async getProfileById(userId: string) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { badges: { select: { badge_id: true } } },
+      include: badgeInclude,
     });
     return user ? serializeUser(user) : null;
   },

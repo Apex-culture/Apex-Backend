@@ -1,14 +1,17 @@
 import type { NextFunction, Request, Response } from 'express';
-import { sendError, sendSuccess } from '../../shared/utils/apiResponse';
+import { parsePagination, sendError, sendSuccess } from '../../shared/utils/apiResponse';
 import { artisansService } from './artisans.service';
 
 export async function listPublicArtisans(req: Request, res: Response, next: NextFunction) {
   try {
-    const items = await artisansService.listPublic({
+    const { page, limit } = parsePagination(req.query as Record<string, unknown>);
+    const result = await artisansService.listPublic({
       villageId: typeof req.query.village_id === 'string' ? req.query.village_id : undefined,
       search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      page,
+      limit,
     });
-    return sendSuccess(res, items, 200, { total: items.length });
+    return sendSuccess(res, result.data, 200, result.meta);
   } catch (err) {
     return next(err);
   }

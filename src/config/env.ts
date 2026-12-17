@@ -15,6 +15,11 @@ const envSchema = z.object({
     .min(16, 'JWT_SECRET must be at least 16 characters')
     .default('apex-dev-jwt-secret-change-in-production'),
   JWT_EXPIRES_IN: z.string().default('7d'),
+  CLOUDINARY_CLOUD_NAME: z.string().default('apex-heritage-dev'),
+  CLOUDINARY_API_KEY: z.string().default('dev-cloudinary-key'),
+  CLOUDINARY_API_SECRET: z
+    .string()
+    .default('dev-cloudinary-secret-change-in-production'),
 });
 
 const parsed = envSchema.safeParse(process.env);

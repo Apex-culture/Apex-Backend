@@ -30,6 +30,8 @@ import {
 } from '../modules/library/library.controller';
 import { createGlossarySchema } from '../modules/library/library.schema';
 import { adminListFeedback } from '../modules/support/support.controller';
+import { createUploadSignature } from '../modules/upload/upload.controller';
+import { uploadSignatureSchema } from '../modules/upload/upload.schema';
 import {
   adminCreateVillage,
   adminDeleteVillage,
@@ -86,5 +88,8 @@ router.delete('/quizzes/:id', adminDeleteQuizQuestion);
 
 // Support Feedback Inbox
 router.get('/feedback', adminListFeedback);
+
+// Cloudinary Signed Upload
+router.post('/upload/signature', validateBody(uploadSignatureSchema), createUploadSignature);
 
 export default router;

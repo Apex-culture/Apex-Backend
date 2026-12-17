@@ -3,35 +3,50 @@ import {
   canPublishArtisan,
   isPubliclyVisibleArtisan,
 } from '../../shared/guards/publishGuard';
+import { paginateItems } from '../../shared/utils/apiResponse';
 import { matchesVietnameseQuery } from '../../shared/utils/vietnameseSearch';
 
 export const artisansService = {
-  async listPublic(filters: { villageId?: string; search?: string }) {
+  async listPublic(filters: {
+    villageId?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) {
     const rows = await prisma.artisan.findMany({
       where: {
         status: 'PUBLISHED',
         consent_verified: true,
+        village: { status: 'PUBLISHED' },
         ...(filters.villageId ? { village_id: filters.villageId } : {}),
       },
       orderBy: { years_of_craft: 'desc' },
     });
 
     const visible = rows.filter(isPubliclyVisibleArtisan);
-    if (!filters.search) return visible;
-    return visible.filter((a) =>
-      matchesVietnameseQuery(
-        filters.search!,
-        a.attribution_name,
-        a.village_name,
-        a.honorific_title,
-        a.story_title
-      )
-    );
+    const filtered = filters.search
+      ? visible.filter((a) =>
+          matchesVietnameseQuery(
+            filters.search!,
+            a.attribution_name,
+            a.village_name,
+            a.honorific_title,
+            a.story_title
+          )
+        )
+      : visible;
+
+    return paginateItems(filtered, filters.page ?? 1, filters.limit ?? 20);
   },
 
   async getPublicById(id: string) {
     const artisan = await prisma.artisan.findFirst({
-      where: { id, status: 'PUBLISHED', consent_verified: true },
+      where: {
+        id,
+        status: 'PUBLISHED',
+        consent_verified: true,
+        village: { status: 'PUBLISHED' },
+      },
       include: {
         village: {
           select: { id: true, slug: true, name: true, province: true, region: true },

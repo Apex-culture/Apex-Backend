@@ -1,10 +1,12 @@
 import type { NextFunction, Request, Response } from 'express';
-import { sendError, sendSuccess } from '../../shared/utils/apiResponse';
+import { parsePagination, sendError, sendSuccess } from '../../shared/utils/apiResponse';
+import { narrationService } from './narration.service';
 import { villagesService } from './villages.service';
 
 export async function listPublicVillages(req: Request, res: Response, next: NextFunction) {
   try {
-    const items = await villagesService.listPublic({
+    const { page, limit } = parsePagination(req.query as Record<string, unknown>);
+    const result = await villagesService.listPublic({
       region: typeof req.query.region === 'string' ? req.query.region : undefined,
       category: typeof req.query.category === 'string' ? req.query.category : undefined,
       featured:
@@ -14,8 +16,10 @@ export async function listPublicVillages(req: Request, res: Response, next: Next
           ? false
           : undefined,
       search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      page,
+      limit,
     });
-    return sendSuccess(res, items, 200, { total: items.length });
+    return sendSuccess(res, result.data, 200, result.meta);
   } catch (err) {
     return next(err);
   }
@@ -28,6 +32,23 @@ export async function getPublicVillageBySlug(req: Request, res: Response, next: 
       return sendError(res, 404, 'VILLAGE_NOT_FOUND', 'Không tìm thấy làng nghề.');
     }
     return sendSuccess(res, village);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getPublicVillageNarration(req: Request, res: Response, next: NextFunction) {
+  try {
+    const result = await narrationService.getVillageNarration(String(req.params.slug));
+    if (!result) {
+      return sendError(res, 404, 'VILLAGE_NOT_FOUND', 'Không tìm thấy làng nghề.');
+    }
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Content-Length', String(result.buffer.length));
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('X-Narration-Cache', result.cacheHit ? 'HIT' : 'MISS');
+    return res.status(200).send(result.buffer);
   } catch (err) {
     return next(err);
   }

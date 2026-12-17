@@ -18,6 +18,7 @@ import {
 import { listFaqs } from '../modules/support/support.controller';
 import {
   getPublicVillageBySlug,
+  getPublicVillageNarration,
   listPublicVillages,
 } from '../modules/villages/villages.controller';
 import { optionalAuth } from '../shared/middleware/auth.middleware';
@@ -31,6 +32,7 @@ const router = Router();
 
 // Villages
 router.get('/villages', listPublicVillages);
+router.get('/villages/:slug/narration', getPublicVillageNarration);
 router.get('/villages/:slug', getPublicVillageBySlug);
 
 // Artisans (PUBLISHED & consent_verified = true only)

@@ -40,11 +40,14 @@ export async function adminToggleContributionConsent(
   next: NextFunction
 ) {
   try {
-    const updated = await contributionsService.toggleConsentAdmin(
+    const result = await contributionsService.toggleConsentAdmin(
       String(req.params.id),
       req.body.consent_verified
     );
-    return sendSuccess(res, updated);
+    if (result.notFound) {
+      return sendError(res, 404, 'CONTRIBUTION_NOT_FOUND', 'Không tìm thấy bài đóng góp.');
+    }
+    return sendSuccess(res, result.data);
   } catch (err) {
     return next(err);
   }

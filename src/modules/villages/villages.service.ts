@@ -1,4 +1,6 @@
 import { prisma } from '../../lib/prisma';
+import { isPubliclyVisibleArtisan } from '../../shared/guards/publishGuard';
+import { paginateItems } from '../../shared/utils/apiResponse';
 import { matchesVietnameseQuery } from '../../shared/utils/vietnameseSearch';
 
 export const villagesService = {
@@ -7,6 +9,8 @@ export const villagesService = {
     category?: string;
     featured?: boolean;
     search?: string;
+    page?: number;
+    limit?: number;
   }) {
     const rows = await prisma.village.findMany({
       where: {
@@ -24,22 +28,25 @@ export const villagesService = {
       orderBy: [{ featured: 'desc' }, { name: 'asc' }],
     });
 
-    if (!filters.search) return rows;
-    return rows.filter((v) =>
-      matchesVietnameseQuery(
-        filters.search!,
-        v.name,
-        v.province,
-        v.district,
-        v.region,
-        v.category,
-        v.short_description
-      )
-    );
+    const filtered = filters.search
+      ? rows.filter((v) =>
+          matchesVietnameseQuery(
+            filters.search!,
+            v.name,
+            v.province,
+            v.district,
+            v.region,
+            v.category,
+            v.short_description
+          )
+        )
+      : rows;
+
+    return paginateItems(filtered, filters.page ?? 1, filters.limit ?? 20);
   },
 
   async getPublicBySlug(slug: string) {
-    return prisma.village.findFirst({
+    const village = await prisma.village.findFirst({
       where: { slug, status: 'PUBLISHED' },
       include: {
         craft_steps: {
@@ -53,6 +60,11 @@ export const villagesService = {
         glossary_terms: { orderBy: { term: 'asc' } },
       },
     });
+    if (!village) return null;
+    return {
+      ...village,
+      artisans: village.artisans.filter(isPubliclyVisibleArtisan),
+    };
   },
 
   async listAllAdmin() {

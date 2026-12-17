@@ -4,7 +4,9 @@ import {
   listMyContributions,
 } from '../modules/contributions/contributions.controller';
 import { createContributionSchema } from '../modules/contributions/contributions.schema';
-import { requireAuth } from '../shared/middleware/auth.middleware';
+import { createUploadSignature } from '../modules/upload/upload.controller';
+import { uploadSignatureSchema } from '../modules/upload/upload.schema';
+import { requireAuth, requireRole } from '../shared/middleware/auth.middleware';
 import { validateBody } from '../shared/middleware/validate.middleware';
 
 /**
@@ -20,6 +22,12 @@ router.post(
   '/contributions',
   validateBody(createContributionSchema),
   createContribution
+);
+router.post(
+  '/upload/signature',
+  requireRole('contributor', 'admin'),
+  validateBody(uploadSignatureSchema),
+  createUploadSignature
 );
 
 export default router;
