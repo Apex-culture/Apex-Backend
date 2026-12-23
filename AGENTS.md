@@ -1,46 +1,57 @@
-# AGENTS.md — Apex Backend (Làng nghề Việt Nam Digital Cultural Archive API)
+# AGENTS.md — Apex Backend (Làng nghề Việt Nam)
 
-## 1. Mandatory Skill Activation (Bắt buộc đọc trước khi thực thi)
-
-Trước khi phân tích, đề xuất kiến trúc, viết code, sửa lỗi hoặc chạy migration trong repository này, AI Agent **BẮT BUỘC** phải đọc và tuân thủ toàn bộ hướng dẫn trong file:
-- `.agents/skills/apex-backend-workflow/SKILL.md`
-
-### Quy tắc thực thi bắt buộc:
-1. **Đọc trước khi làm:** Ở lượt phản hồi đầu tiên của mỗi phiên làm việc (hoặc ngay khi nhận task liên quan đến Backend, Prisma, API, Auth, Testing, Deployment), phải nạp nội dung từ `.agents/skills/apex-backend-workflow/SKILL.md` vào ngữ cảnh làm việc.
-2. **Ưu tiên cao nhất:** Nếu có bất kỳ xung đột nào giữa thói quen sinh code mặc định của AI (như tự ý dùng NestJS, Jest, hoặc bỏ qua `publishGuard`) với quy định trong `SKILL.md`, luôn ưu tiên tuân theo `SKILL.md`.
-3. **Báo cáo chuẩn:** Mọi phản hồi hoàn thành task đều phải tuân thủ đúng **Output Report Format** ở Mục 8 của `SKILL.md`.
-
----
-
-## 2. Project Overview & Core Mission
+## 1. Project Overview & Core Mission
 
 - **Project:** Apex – Làng nghề Việt Nam (*Kết nối quá khứ, lan tỏa giá trị truyền thống*).
 - **Core Values:** **Lưu giữ (Preserve) – Lan tỏa (Spread) – Kết nối (Connect)**.
-- **Positioning:** 100% phi thương mại. Hệ thống tôn vinh nghệ nhân là người lưu giữ và truyền lửa di sản văn hóa phi vật thể, tuyệt đối không xây dựng tính năng mua bán, giỏ hàng hay thanh toán.
-- **System Architecture (2 Repositories tách biệt):**
-  - **Repo này (`apex-backend`):** RESTful API Server (`/api/v1`) chạy cổng `4000`, lắng nghe `0.0.0.0`.
-  - **Repo Frontend (`apex-mobile`):** Ứng dụng di động thuần React Native chạy bằng **Expo**. Không viết code UI Mobile trong repo này.
-- **Business Context (`docs/`):** Tham khảo `docs/RFP.md` và `docs/Persona-and-Users.md` khi cần làm rõ yêu cầu nghiệp vụ, chân dung người dùng (`explorer`, `artisan`) và các ràng buộc đạo đức số hóa di sản.
+- **Positioning:** 100% phi thương mại. Hệ thống tôn vinh nghệ nhân và văn hóa làng nghề Việt Nam, tuyệt đối không xây dựng tính năng mua bán, giỏ hàng hay thanh toán.
+- **Architecture:** Modular Monolith (không tự ý tách thành Microservices), RESTful API (`/api/v1`), chạy cổng `3000` (mặc định qua `PORT` trong `.env`), Swagger Docs tại `/api/docs`, Health Check tại `/health`.
+
 ---
 
-## 3. Tech Stack & Directory Structure
+## 2. Tech Stack & Directory Structure
 
-- **Stack:** Node.js, TypeScript (`strict: true`), Express, PostgreSQL (Neon / Docker local), Prisma ORM, Zod, JWT (`jsonwebtoken`), `bcryptjs`, Vitest + Supertest.
+- **Stack:** Node.js, TypeScript, **NestJS**, **PostgreSQL** (Docker local), **Prisma ORM** (ORM duy nhất), `class-validator`, `class-transformer`, `@nestjs/config`, `@nestjs/swagger`, JWT (`@nestjs/jwt` + `passport-jwt`), `bcryptjs`, Jest + Supertest.
+- **Database Policy:** Chỉ sử dụng PostgreSQL chạy trong Docker Container (`docker-compose.yml`). **Không** sử dụng Neon hoặc bất kỳ Cloud DB nào khác.
 - **Directory Layout:**
-  - `prisma/`: `schema.prisma`, `seed.ts`
-  - `src/app.ts` & `src/server.ts`: Khởi tạo Express server (`0.0.0.0:4000`)
-  - `src/config/env.ts`: Validate `.env` bằng Zod
-  - `src/lib/prisma.ts`: PrismaClient singleton
-  - `src/modules/`: `admin`, `artisans`, `auth`, `contributions`, `explorer`, `learning`, `library`, `support`, `villages`
-  - `src/routes/`: `index.ts`, `public.routes.ts`, `auth.routes.ts`, `explorer.routes.ts`, `contributor.routes.ts`, `admin.routes.ts`
-  - `src/shared/`: `guards/publishGuard.ts`, `middleware/` (`auth`, `error`, `validate`), `utils/` (`apiResponse`, `quizScoring`, `vietnameseSearch`)
-  - `tests/`: `api.integration.test.ts`, `publishGuard.test.ts`, `quizScoring.test.ts`, `vietnameseSearch.test.ts`
+  - `prisma/`: `schema.prisma`, `migrations/`, `seed.ts`
+  - `src/config/`: `configuration.ts`
+  - `src/database/`: `prisma.module.ts`, `prisma.service.ts`
+  - `src/common/`: `decorators/`, `filters/`, `guards/`, `interceptors/`, `interfaces/`, `pipes/`
+  - `src/modules/`:
+    - `auth`, `users`, `craft-types`, `craft-villages`, `village-experiences`, `posts`, `comments`, `interactions`, `reports`, `ai-trip-planner`, `itineraries`, `admin`
+  - `src/app.module.ts`, `src/app.controller.ts`, `src/app.service.ts`, `src/app.repository.ts`, `src/main.ts`
+  - `test/`: `app.e2e-spec.ts`, `jest-e2e.json`
 
 ---
 
-## 4. Non-Negotiable Guardrails
+## 3. Mandatory Layered Architecture
 
-1. **Ethical Guardrail (`publishGuard`):** Chặn xuất bản hồ sơ nghệ nhân (`status = 'PUBLISHED'`) hoặc duyệt đóng góp (`APPROVED` / `PUBLISHED`) nếu `consent_verified !== true`, thiếu `attribution_name` hoặc thiếu `village_id`. Trả về `422 ETHICAL_GUARDRAIL_BLOCKED`.
-2. **Public Discovery Open Access:** Toàn bộ endpoint trong `src/routes/public.routes.ts` không bắt buộc đăng nhập và chỉ trả về dữ liệu đã được kiểm duyệt (`PUBLISHED` & `consent_verified = true`).
-3. **Sync API Contract:** Mọi thay đổi về endpoint, request/response hoặc error code phải được cập nhật vào bảng API Contract trong `README.md` để phía Expo Mobile App đồng bộ.
-4. **Verification Gate:** Bắt buộc pass toàn bộ `npm run typecheck`, `npm test` và `npm run build` trước khi kết thúc bất kỳ nhiệm vụ nào.
+Mọi module trong `src/modules/<module-name>/` **bắt buộc** tuân thủ luồng xử lý:
+
+**`Controller → DTO → Service → Repository → Prisma ORM → PostgreSQL`**
+
+- **Controller (`controllers/`):** Tiếp nhận HTTP Request, gọi Service, trả HTTP Response. Không chứa Business Logic, không truy cập Database trực tiếp, không inject `PrismaService` hay `Repository`.
+- **DTO (`dto/`):** Dùng `class-validator`, `class-transformer`, `@nestjs/swagger`. Phân biệt DTO cho Create/Update/Query. Không dùng Prisma Model làm Request DTO.
+- **Service (`services/`):** Chứa Business Logic, gọi `Repository`. **Không** được inject `PrismaService` trực tiếp.
+- **Repository (`repositories/`):** Inject `PrismaService`, đóng gói toàn bộ truy vấn Prisma/CRUD. Không chứa logic của Controller.
+- **Global Shared:** Tái sử dụng `PrismaModule`, `JwtAuthGuard`, `RolesGuard`, `AllExceptionsFilter`, `LoggingInterceptor`, `TransformResponseInterceptor`, `@Public()`, `@Roles()`, `@CurrentUser()`.
+
+---
+
+## 4. Database & Prisma Conventions
+
+- Sử dụng **UUID** làm Primary Key (`@id @default(uuid()) @db.Uuid`).
+- Dùng `Enum` cho trạng thái/vai trò/vùng miền; `Decimal` cho chi phí/tọa độ; `Json` cho dữ liệu linh hoạt (`scheduleData`).
+- Có `createdAt`, `updatedAt`, Foreign Key, Index cho cột lọc/tìm kiếm, Unique Constraint chống trùng tương tác (`post_likes`, `post_bookmarks`, `saved_villages`), và **Soft Delete** (`deletedAt`) cho dữ liệu cộng đồng.
+- Thay đổi schema phải tạo migration bằng `npm run db:migrate -- --name <ten_migration>` (không chỉ dùng `db push`) và commit thư mục `prisma/migrations/`.
+
+---
+
+## 5. Verification Gate
+
+Trước khi kết thúc bất kỳ nhiệm vụ code nào, bắt buộc chạy và pass:
+1. `npm run db:generate` (nếu có thay đổi `prisma/schema.prisma`)
+2. `npm run typecheck`
+3. `npm run build`
+4. `npm run test:e2e` (khi Docker PostgreSQL đang chạy)

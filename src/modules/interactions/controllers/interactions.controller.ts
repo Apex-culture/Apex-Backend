@@ -1,0 +1,18 @@
+import { Controller, Get } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { JwtPayload } from '../../../common/interfaces/api-response.interface';
+import { InteractionsService } from '../services/interactions.service';
+
+@ApiTags('Interactions')
+@ApiBearerAuth()
+@Controller('interactions')
+export class InteractionsController {
+  constructor(private readonly interactionsService: InteractionsService) {}
+
+  @Get('saved-villages')
+  @ApiOperation({ summary: 'Get saved villages of current user (base endpoint)' })
+  getUserSavedVillages(@CurrentUser() user: JwtPayload) {
+    return this.interactionsService.getUserSavedVillages(user.sub);
+  }
+}
