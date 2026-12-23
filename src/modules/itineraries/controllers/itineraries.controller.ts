@@ -11,7 +11,9 @@ export class ItinerariesController {
   constructor(private readonly itinerariesService: ItinerariesService) {}
 
   @Get('me')
-  @ApiOperation({ summary: 'List saved itineraries of current user (base endpoint)' })
+  @ApiOperation({
+    summary: 'List saved itineraries of current user (base endpoint)',
+  })
   findMyItineraries(@CurrentUser() user: JwtPayload) {
     return this.itinerariesService.findMyItineraries(user.sub);
   }

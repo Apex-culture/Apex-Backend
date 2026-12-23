@@ -11,7 +11,9 @@ export class InteractionsController {
   constructor(private readonly interactionsService: InteractionsService) {}
 
   @Get('saved-villages')
-  @ApiOperation({ summary: 'Get saved villages of current user (base endpoint)' })
+  @ApiOperation({
+    summary: 'Get saved villages of current user (base endpoint)',
+  })
   getUserSavedVillages(@CurrentUser() user: JwtPayload) {
     return this.interactionsService.getUserSavedVillages(user.sub);
   }

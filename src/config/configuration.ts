@@ -17,4 +17,8 @@ export default () => ({
       process.env.JWT_REFRESH_SECRET || 'change_this_refresh_secret',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   },
+  throttle: {
+    ttl: parseInt(process.env.THROTTLE_TTL || '60000', 10),
+    limit: parseInt(process.env.THROTTLE_LIMIT || '60', 10),
+  },
 });

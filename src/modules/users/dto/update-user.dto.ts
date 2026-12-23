@@ -13,7 +13,9 @@ export class UpdateUserDto {
   @IsUrl()
   avatarUrl?: string;
 
-  @ApiPropertyOptional({ example: 'Người yêu thích văn hóa làng nghề Việt Nam' })
+  @ApiPropertyOptional({
+    example: 'Người yêu thích văn hóa làng nghề Việt Nam',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(500)

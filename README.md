@@ -29,14 +29,84 @@ npm run start:dev
 
 ---
 
-## 3. Cấu hình Environment Variables (`.env`)
+## 3. Sơ đồ kiến trúc (Architecture Diagram)
 
-Sao chép từ `.env.example` sang `.env` và kiểm tra các biến chính:
+```mermaid
+flowchart LR
+  Client["Client (Mobile / Web)"] --> Middleware["Helmet + CORS + Rate Limit (Throttler)"]
+  Middleware --> Guards["JwtAuthGuard + RolesGuard"]
+  Guards --> Pipes["Global ValidationPipe"]
+  Pipes --> Controller["Controller (HTTP Layer)"]
+  Controller --> Service["Service (Business Logic)"]
+  Service --> Repository["Repository (Data Access)"]
+  Repository --> Prisma["Prisma ORM"]
+  Prisma --> DB[("PostgreSQL (Docker)")]
+```
+
+---
+
+## 4. Cấu trúc thư mục
+
+```text
+├── prisma/
+│   ├── schema.prisma
+│   ├── migrations/
+│   └── seed.ts
+├── src/
+│   ├── common/
+│   │   ├── decorators/     # @Public, @Roles, @CurrentUser
+│   │   ├── filters/        # AllExceptionsFilter
+│   │   ├── guards/         # JwtAuthGuard, RolesGuard
+│   │   ├── interceptors/   # LoggingInterceptor, TransformResponseInterceptor
+│   │   ├── interfaces/     # ApiResponse, ApiErrorResponse, JwtPayload
+│   │   └── pipes/          # Global ValidationPipe
+│   ├── config/
+│   │   └── configuration.ts
+│   ├── database/
+│   │   ├── prisma.module.ts
+│   │   └── prisma.service.ts
+│   ├── modules/
+│   │   ├── auth/
+│   │   ├── users/
+│   │   ├── craft-types/
+│   │   ├── craft-villages/
+│   │   ├── village-experiences/
+│   │   ├── posts/
+│   │   ├── comments/
+│   │   ├── interactions/
+│   │   ├── reports/
+│   │   ├── ai-trip-planner/
+│   │   ├── itineraries/
+│   │   └── admin/
+│   ├── app.controller.ts   # GET /api/v1/health
+│   ├── app.module.ts
+│   ├── app.repository.ts
+│   ├── app.service.ts
+│   └── main.ts
+├── test/
+│   ├── app.e2e-spec.ts
+│   └── jest-e2e.json
+├── docker-compose.yml
+├── Dockerfile
+├── eslint.config.mjs
+├── .prettierrc
+├── .env.example
+└── package.json
+```
+
+---
+
+## 5. Cấu hình Environment Variables (`.env`)
+
+Sao chép từ `.env.example` sang `.env`:
 
 ```env
 NODE_ENV=development
 PORT=3000
 CORS_ORIGIN=http://localhost:3000,http://localhost:3001,http://localhost:8081,http://localhost:19006
+
+THROTTLE_TTL=60000
+THROTTLE_LIMIT=60
 
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=password
@@ -54,7 +124,6 @@ JWT_EXPIRES_IN=15m
 JWT_REFRESH_SECRET=change_this_refresh_secret_to_a_long_random_string
 JWT_REFRESH_EXPIRES_IN=7d
 
-# Tùy chọn tạo tài khoản Admin mẫu khi chạy seed
 SEED_ADMIN_EMAIL=admin@apex.local
 SEED_ADMIN_PASSWORD=ChangeMe123!
 SEED_ADMIN_NAME=Apex Admin
@@ -62,92 +131,57 @@ SEED_ADMIN_NAME=Apex Admin
 
 ---
 
-## 4. Docker & PostgreSQL
+## 6. Luồng xác thực (Authentication & Guest Access Flow)
 
-- Khởi chạy PostgreSQL container:
-  ```bash
-  npm run db:up
-  ```
-- Dừng PostgreSQL container:
-  ```bash
-  npm run db:down
-  ```
-- Dữ liệu PostgreSQL được lưu bền vững qua Docker Volume `apex_pgdata`.
+- **Guest Access:** Các route gắn `@Public()` cho phép truy cập không cần JWT.
+- **Protected Routes:** Mặc định toàn bộ endpoint yêu cầu `Authorization: Bearer <accessToken>` hợp lệ.
+- **Refresh Token Rotation:**
+  - `POST /api/v1/auth/register` & `POST /api/v1/auth/login`: Cấp cặp `accessToken` + `refreshToken`, lưu bản băm SHA-256 của `refreshToken` vào bảng `refresh_tokens`.
+  - `POST /api/v1/auth/refresh`: Xác thực `refreshToken`, thu hồi token cũ và cấp cặp token mới. Nếu phát hiện dùng lại token đã thu hồi, hệ thống thu hồi toàn bộ phiên đăng nhập của user.
+  - `POST /api/v1/auth/logout`: Thu hồi `refreshToken` hiện tại.
+  - `GET /api/v1/auth/me`: Trả về thông tin user đang đăng nhập.
 
 ---
 
-## 5. Prisma Migration, Seed & Studio
+## 7. Docker, Prisma Migration & Seed
 
-- Đồng bộ migration có sẵn lên Database:
+- Khởi chạy / dừng PostgreSQL container:
   ```bash
-  npm run db:deploy
+  npm run db:up
+  npm run db:down
   ```
-- Tạo migration mới khi chỉnh sửa `prisma/schema.prisma` (môi trường dev):
+- Đồng bộ migration có sẵn: `npm run db:deploy`
+- Tạo migration mới khi sửa `prisma/schema.prisma`:
   ```bash
   npm run db:migrate -- --name <ten_migration>
   ```
-- Generate Prisma Client sau khi thay đổi schema:
-  ```bash
-  npm run db:generate
-  ```
-- Chạy Seed dữ liệu mẫu:
-  ```bash
-  npm run db:seed
-  ```
-- Mở Prisma Studio để xem/kiểm tra dữ liệu trực quan:
-  ```bash
-  npm run db:studio
-  ```
+- Generate Prisma Client: `npm run db:generate`
+- Chạy Seed dữ liệu mẫu: `npm run db:seed`
+- Mở Prisma Studio: `npm run db:studio`
 
 ---
 
-## 6. Khởi chạy Backend & Kiểm tra
+## 8. Chạy Backend, Swagger & Kiểm thử
 
-- Chạy chế độ development (watch mode):
+- Chạy development: `npm run start:dev`
+- Kiểm tra Lint, TypeScript, Build & Tests:
   ```bash
-  npm run start:dev
-  ```
-- Build & kiểm tra TypeScript:
-  ```bash
+  npm run lint
   npm run typecheck
   npm run build
-  ```
-- Chạy E2E test:
-  ```bash
+  npm test
   npm run test:e2e
   ```
-- **Health Check API:** `GET http://localhost:3000/health`
-- **Swagger API Docs:** `http://localhost:3000/api/docs`
+- **Health Check API:** `GET http://localhost:3000/api/v1/health`
+- **Swagger API Docs (chỉ bật ngoài `production`):** `http://localhost:3000/api/docs`
 
 ---
 
-## 7. Kiến trúc & Quy tắc viết Module mới
+## 9. Quy ước Git & Quy tắc viết Module mới
 
-Mọi module nghiệp vụ trong `src/modules/<module-name>/` **bắt buộc** tuân thủ luồng:
-
-```text
-Controller -> DTO -> Service -> Repository -> Prisma ORM -> PostgreSQL
-```
-
-Cấu trúc chuẩn của một module:
-
-```text
-src/modules/<module-name>/
-├── controllers/
-│   └── <module-name>.controller.ts
-├── dto/
-│   ├── create-<entity>.dto.ts
-│   └── update-<entity>.dto.ts
-├── services/
-│   └── <module-name>.service.ts
-├── repositories/
-│   └── <module-name>.repository.ts
-└── <module-name>.module.ts
-```
-
-### Quy tắc phân tầng bắt buộc:
-1. **Controller:** Chỉ nhận HTTP Request, validate qua DTO, gọi Service, trả Response. Không chứa Business Logic, không inject `PrismaService` hoặc `Repository`.
-2. **DTO:** Dùng `class-validator` và `class-transformer` + `@nestjs/swagger`. Không dùng Prisma Model làm Request DTO.
-3. **Service:** Chứa Business Logic, gọi `Repository`. Không inject `PrismaService` trực tiếp.
-4. **Repository:** Inject `PrismaService`, đóng gói toàn bộ truy vấn Prisma. Không chứa Business Logic của Controller.
-5. **Global Shared:** Tái sử dụng `PrismaModule`, `AllExceptionsFilter`, `LoggingInterceptor`, `TransformResponseInterceptor`, `JwtAuthGuard`, `RolesGuard`, `@Public()`, `@Roles()`, `@CurrentUser()`.
+- **Nhánh:** `main` (production-ready), `develop` (tích hợp), `feature/*` (tính năng), `fix/*` (sửa lỗi). Không push trực tiếp vào `main`.
+- **Conventional Commits:** `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`.
+- **Phân tầng bắt buộc:** `Controller → DTO → Service → Repository → Prisma ORM → PostgreSQL`.
+  - Controller không chứa business logic, không inject `PrismaService` hay `Repository`.
+  - Service không inject `PrismaService` trực tiếp.
+  - Repository đóng gói toàn bộ truy vấn Prisma.

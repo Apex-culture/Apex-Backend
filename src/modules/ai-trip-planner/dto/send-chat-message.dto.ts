@@ -7,7 +7,9 @@ export class SendChatMessageDto {
   @IsUUID()
   sessionId?: string;
 
-  @ApiProperty({ example: 'Gợi ý lịch trình tham quan làng gốm ở Hà Nội trong 1 ngày' })
+  @ApiProperty({
+    example: 'Gợi ý lịch trình tham quan làng gốm ở Hà Nội trong 1 ngày',
+  })
   @IsString()
   @MinLength(1)
   content: string;

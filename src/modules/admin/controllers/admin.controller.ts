@@ -12,7 +12,9 @@ export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
   @Get('summary')
-  @ApiOperation({ summary: 'Get moderation queue summary (Admin base endpoint)' })
+  @ApiOperation({
+    summary: 'Get moderation queue summary (Admin base endpoint)',
+  })
   getDashboardSummary() {
     return this.adminService.getDashboardSummary();
   }

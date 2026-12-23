@@ -11,7 +11,9 @@ export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get('me')
-  @ApiOperation({ summary: 'List reports submitted by current user (base endpoint)' })
+  @ApiOperation({
+    summary: 'List reports submitted by current user (base endpoint)',
+  })
   findMyReports(@CurrentUser() user: JwtPayload) {
     return this.reportsService.findMyReports(user.sub);
   }

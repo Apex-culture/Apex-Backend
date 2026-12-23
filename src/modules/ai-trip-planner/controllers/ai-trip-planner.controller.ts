@@ -11,7 +11,9 @@ export class AiTripPlannerController {
   constructor(private readonly aiTripPlannerService: AiTripPlannerService) {}
 
   @Get('sessions')
-  @ApiOperation({ summary: 'List chat sessions of current user (base endpoint)' })
+  @ApiOperation({
+    summary: 'List chat sessions of current user (base endpoint)',
+  })
   findMySessions(@CurrentUser() user: JwtPayload) {
     return this.aiTripPlannerService.findMySessions(user.sub);
   }

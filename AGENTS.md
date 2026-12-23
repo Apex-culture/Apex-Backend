@@ -52,6 +52,20 @@ Mọi module trong `src/modules/<module-name>/` **bắt buộc** tuân thủ lu�
 
 Trước khi kết thúc bất kỳ nhiệm vụ code nào, bắt buộc chạy và pass:
 1. `npm run db:generate` (nếu có thay đổi `prisma/schema.prisma`)
-2. `npm run typecheck`
-3. `npm run build`
-4. `npm run test:e2e` (khi Docker PostgreSQL đang chạy)
+2. `npm run lint`
+3. `npm run typecheck`
+4. `npm run build`
+5. `npm test`
+6. `npm run test:e2e` (khi Docker PostgreSQL đang chạy)
+
+---
+
+## 6. Git Branch & Commit Conventions
+
+- **Branch naming:** `<type>/<scope>-<mo-ta-ngan-kebab-case>` (chỉ dùng `a-z`, `0-9`, `-`; tối đa ~50 ký tự; cấm push trực tiếp vào `main`).
+  - `<type>`: `feat/`, `fix/`, `refactor/`, `ui/`, `style/`, `docs/`, `test/`, `chore/`, `hotfix/`.
+- **Commit message (Conventional Commits v1.0.0):** `<type>(<scope>): <mô tả ngắn gọn bằng động từ nguyên mẫu, không dấu chấm cuối>`
+  - `<type>`: `feat`, `fix`, `refactor`, `style`, `docs`, `test`, `chore`, `perf`.
+  - `<scope>` cho `Apex-Backend`: `api`, `auth`, `villages`, `artisans`, `learning`, `explorer`, `contributor`, `admin`, `prisma`, `tts`, `upload`.
+- **Không commit:** `.env`, API key, `node_modules/`, `dist/`.
+
