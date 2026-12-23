@@ -16,8 +16,8 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       useFactory: (configService: ConfigService) => ({
         secret: configService.get<string>('jwt.secret') || 'change_this_secret',
         signOptions: {
-          expiresIn: (configService.get<string>('jwt.expiresIn') ||
-            '15m') as `${number}${'s' | 'm' | 'h' | 'd'}` | number,
+          expiresIn: (configService.get<string>('jwt.expiresIn') || '15m') as
+            `${number}${'s' | 'm' | 'h' | 'd'}` | number,
         },
       }),
     }),

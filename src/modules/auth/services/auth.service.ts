@@ -3,10 +3,14 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { User } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { createHash, randomUUID } from 'crypto';
 import { JwtPayload } from '../../../common/interfaces/api-response.interface';
 import { LoginDto } from '../dto/login.dto';
+import { RefreshTokenDto } from '../dto/refresh-token.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { AuthRepository } from '../repositories/auth.repository';
 
@@ -15,6 +19,7 @@ export class AuthService {
   constructor(
     private readonly authRepository: AuthRepository,
     private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -30,21 +35,7 @@ export class AuthService {
       fullName: dto.fullName,
     });
 
-    const accessToken = await this.signAccessToken({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    });
-
-    return {
-      accessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-      },
-    };
+    return this.issueTokenPair(user);
   }
 
   async login(dto: LoginDto) {
@@ -58,21 +49,65 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const accessToken = await this.signAccessToken({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    });
+    return this.issueTokenPair(user);
+  }
 
-    return {
-      accessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-      },
-    };
+  async refresh(dto: RefreshTokenDto) {
+    const refreshSecret =
+      this.configService.get<string>('jwt.refreshSecret') ||
+      'change_this_refresh_secret';
+
+    let payload: JwtPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<JwtPayload>(
+        dto.refreshToken,
+        { secret: refreshSecret },
+      );
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    const tokenHash = this.hashToken(dto.refreshToken);
+    const storedToken =
+      await this.authRepository.findRefreshTokenByHash(tokenHash);
+
+    if (!storedToken) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (storedToken.revokedAt) {
+      // Reuse of a revoked token indicates potential token theft: revoke all active sessions
+      await this.authRepository.revokeAllUserRefreshTokens(storedToken.userId);
+      throw new UnauthorizedException('Refresh token has been revoked');
+    }
+
+    if (storedToken.expiresAt < new Date()) {
+      throw new UnauthorizedException('Refresh token expired');
+    }
+
+    const user = await this.authRepository.findUserById(payload.sub);
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('User account is inactive');
+    }
+
+    await this.authRepository.revokeRefreshToken(storedToken.id);
+    return this.issueTokenPair(user);
+  }
+
+  async logout(userId: string, dto: RefreshTokenDto) {
+    const tokenHash = this.hashToken(dto.refreshToken);
+    const storedToken =
+      await this.authRepository.findRefreshTokenByHash(tokenHash);
+
+    if (
+      storedToken &&
+      storedToken.userId === userId &&
+      !storedToken.revokedAt
+    ) {
+      await this.authRepository.revokeRefreshToken(storedToken.id);
+    }
+
+    return { revoked: true };
   }
 
   async getMe(userId: string) {
@@ -91,7 +126,65 @@ export class AuthService {
     };
   }
 
-  private signAccessToken(payload: JwtPayload): Promise<string> {
-    return this.jwtService.signAsync(payload);
+  private async issueTokenPair(user: User) {
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    };
+
+    const refreshSecret =
+      this.configService.get<string>('jwt.refreshSecret') ||
+      'change_this_refresh_secret';
+    const refreshExpiresIn =
+      this.configService.get<string>('jwt.refreshExpiresIn') || '7d';
+
+    const [accessToken, refreshToken] = await Promise.all([
+      this.jwtService.signAsync(payload),
+      this.jwtService.signAsync(payload, {
+        secret: refreshSecret,
+        expiresIn: refreshExpiresIn as
+          `${number}${'s' | 'm' | 'h' | 'd'}` | number,
+        jwtid: randomUUID(),
+      }),
+    ]);
+
+    const tokenHash = this.hashToken(refreshToken);
+    const expiresAt = this.computeExpiryDate(refreshExpiresIn);
+    await this.authRepository.createRefreshToken(user.id, tokenHash, expiresAt);
+
+    return {
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+      },
+    };
+  }
+
+  private hashToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private computeExpiryDate(duration: string): Date {
+    const match = /^(\d+)([smhd])$/.exec(duration);
+    const now = Date.now();
+    if (!match) {
+      return new Date(now + 7 * 24 * 60 * 60 * 1000);
+    }
+
+    const value = parseInt(match[1], 10);
+    const unit = match[2];
+    const multipliers: Record<string, number> = {
+      s: 1000,
+      m: 60 * 1000,
+      h: 60 * 60 * 1000,
+      d: 24 * 60 * 60 * 1000,
+    };
+
+    return new Date(now + value * multipliers[unit]);
   }
 }
