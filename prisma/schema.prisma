@@ -36,12 +36,13 @@ enum VillageStatus {
 }
 
 enum PostStatus {
-  DRAFT
-  PENDING
   PUBLISHED
   PRIVATE
-  REJECTED
-  HIDDEN
+}
+
+enum ShareType {
+  ACCOUNT
+  LINK
 }
 
 enum MediaType {
@@ -100,6 +101,7 @@ model User {
   comments          Comment[]
   postLikes         PostLike[]
   postBookmarks     PostBookmark[]
+  postShares        PostShare[]
   savedVillages     SavedVillage[]
   reportsSubmitted  Report[]         @relation("ReportReporter")
   reportsResolved   Report[]         @relation("ReportResolver")
@@ -250,13 +252,14 @@ model Post {
   proposedVillageRegion   Region?    @map("proposed_village_region")
   title                   String
   content                 String     @db.Text
-  status                  PostStatus @default(DRAFT)
+  status                  PostStatus @default(PUBLISHED)
   isVerified              Boolean    @default(false) @map("is_verified")
   verifiedLabel           String?    @map("verified_label")
   isEdited                Boolean    @default(false) @map("is_edited")
   editedAt                DateTime?  @map("edited_at")
   likesCount              Int        @default(0) @map("likes_count")
   commentsCount           Int        @default(0) @map("comments_count")
+  sharesCount             Int        @default(0) @map("shares_count")
   rejectionOrHideReason   String?    @map("rejection_or_hide_reason") @db.Text
   moderatedById           String?    @map("moderated_by_id") @db.Uuid
   moderatedAt             DateTime?  @map("moderated_at")
@@ -273,6 +276,7 @@ model Post {
   comments    Comment[]
   likes       PostLike[]
   bookmarks   PostBookmark[]
+  shares      PostShare[]
   reports     Report[]
 
   @@index([authorId])
@@ -281,6 +285,7 @@ model Post {
   @@index([isVerified])
   @@index([likesCount])
   @@index([commentsCount])
+  @@index([sharesCount])
   @@index([publishedAt])
   @@index([createdAt])
   @@index([deletedAt])
@@ -373,6 +378,27 @@ model PostBookmark {
   @@unique([postId, userId])
   @@index([userId])
   @@map("post_bookmarks")
+}
+
+model PostShare {
+  id         String    @id @default(uuid()) @db.Uuid
+  postId     String    @map("post_id") @db.Uuid
+  userId     String?   @map("user_id") @db.Uuid
+  shareType  ShareType @map("share_type")
+  caption    String?   @db.Text
+  shareToken String?   @unique @map("share_token")
+  clickCount Int       @default(0) @map("click_count")
+  expiresAt  DateTime? @map("expires_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  post Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([postId])
+  @@index([userId])
+  @@index([shareType])
+  @@index([createdAt])
+  @@map("post_shares")
 }
 
 model SavedVillage {
