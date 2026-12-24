@@ -12,7 +12,11 @@ export class AdminRepository {
         where: { verificationStatus: VerificationStatus.PENDING },
       }),
       this.prisma.post.count({
-        where: { status: PostStatus.PENDING, deletedAt: null },
+        where: {
+          status: PostStatus.PUBLISHED,
+          isVerified: false,
+          deletedAt: null,
+        },
       }),
       this.prisma.report.count({
         where: { status: ReportStatus.PENDING },

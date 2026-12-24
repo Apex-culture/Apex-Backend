@@ -36,11 +36,13 @@ enum VillageStatus {
 }
 
 enum PostStatus {
-  DRAFT
-  PENDING
   PUBLISHED
-  REJECTED
-  HIDDEN
+  PRIVATE
+}
+
+enum ShareType {
+  ACCOUNT
+  LINK
 }
 
 enum MediaType {
@@ -80,6 +82,7 @@ enum ChatSender {
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique
+  phoneNumber  String?   @map("phone_number")
   passwordHash String    @map("password_hash")
   fullName     String    @map("full_name")
   role         UserRole  @default(MEMBER)
@@ -98,6 +101,7 @@ model User {
   comments          Comment[]
   postLikes         PostLike[]
   postBookmarks     PostBookmark[]
+  postShares        PostShare[]
   savedVillages     SavedVillage[]
   reportsSubmitted  Report[]         @relation("ReportReporter")
   reportsResolved   Report[]         @relation("ReportResolver")
@@ -113,6 +117,7 @@ model User {
 model ArtisanProfile {
   id                    String             @id @default(uuid()) @db.Uuid
   userId                String             @unique @map("user_id") @db.Uuid
+  craftTypeId           String?            @map("craft_type_id") @db.Uuid
   craftVillageId        String?            @map("craft_village_id") @db.Uuid
   craftName             String             @map("craft_name")
   yearsOfExperience     Int?               @map("years_of_experience")
@@ -127,10 +132,12 @@ model ArtisanProfile {
   updatedAt             DateTime           @updatedAt @map("updated_at")
 
   user         User          @relation("UserArtisanProfile", fields: [userId], references: [id], onDelete: Cascade)
+  craftType    CraftType?    @relation(fields: [craftTypeId], references: [id], onDelete: SetNull)
   craftVillage CraftVillage? @relation(fields: [craftVillageId], references: [id], onDelete: SetNull)
   verifiedBy   User?         @relation("VerifiedArtisans", fields: [verifiedById], references: [id], onDelete: SetNull)
 
   @@index([verificationStatus])
+  @@index([craftTypeId])
   @@index([craftVillageId])
   @@map("artisan_profiles")
 }
@@ -163,7 +170,8 @@ model CraftType {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  villages CraftVillage[]
+  villages        CraftVillage[]
+  artisanProfiles ArtisanProfile[]
 
   @@map("craft_types")
 }
@@ -175,6 +183,7 @@ model CraftVillage {
   slug                 String        @unique
   shortDescription     String?       @map("short_description")
   description          String?       @db.Text
+  history              String?       @db.Text
   address              String
   province             String
   region               Region
@@ -184,6 +193,8 @@ model CraftVillage {
   estimatedCost        Decimal?      @map("estimated_cost") @db.Decimal(12, 2)
   visitDurationMinutes Int?          @map("visit_duration_minutes")
   thumbnailUrl         String?       @map("thumbnail_url")
+  coverImageUrl        String?       @map("cover_image_url")
+  isVerified           Boolean       @default(false) @map("is_verified")
   viewCount            Int           @default(0) @map("view_count")
   status               VillageStatus @default(ACTIVE)
   createdAt            DateTime      @default(now()) @map("created_at")
@@ -195,10 +206,12 @@ model CraftVillage {
   artisanProfiles ArtisanProfile[]
   posts           Post[]
   savedByUsers    SavedVillage[]
+  chatSessions    ChatSession[]
 
   @@index([craftTypeId])
   @@index([region])
   @@index([province])
+  @@index([isVerified])
   @@index([status])
   @@index([viewCount])
   @@index([deletedAt])
@@ -239,9 +252,14 @@ model Post {
   proposedVillageRegion   Region?    @map("proposed_village_region")
   title                   String
   content                 String     @db.Text
-  status                  PostStatus @default(DRAFT)
+  status                  PostStatus @default(PUBLISHED)
   isVerified              Boolean    @default(false) @map("is_verified")
   verifiedLabel           String?    @map("verified_label")
+  isEdited                Boolean    @default(false) @map("is_edited")
+  editedAt                DateTime?  @map("edited_at")
+  likesCount              Int        @default(0) @map("likes_count")
+  commentsCount           Int        @default(0) @map("comments_count")
+  sharesCount             Int        @default(0) @map("shares_count")
   rejectionOrHideReason   String?    @map("rejection_or_hide_reason") @db.Text
   moderatedById           String?    @map("moderated_by_id") @db.Uuid
   moderatedAt             DateTime?  @map("moderated_at")
@@ -258,12 +276,16 @@ model Post {
   comments    Comment[]
   likes       PostLike[]
   bookmarks   PostBookmark[]
+  shares      PostShare[]
   reports     Report[]
 
   @@index([authorId])
   @@index([villageId])
   @@index([status])
   @@index([isVerified])
+  @@index([likesCount])
+  @@index([commentsCount])
+  @@index([sharesCount])
   @@index([publishedAt])
   @@index([createdAt])
   @@index([deletedAt])
@@ -286,12 +308,14 @@ model PostMedia {
 }
 
 model PostEvidence {
-  id          String   @id @default(uuid()) @db.Uuid
-  postId      String   @map("post_id") @db.Uuid
-  title       String
-  sourceUrl   String?  @map("source_url")
-  description String?  @db.Text
-  createdAt   DateTime @default(now()) @map("created_at")
+  id                 String   @id @default(uuid()) @db.Uuid
+  postId             String   @map("post_id") @db.Uuid
+  title              String
+  sourceUrl          String?  @map("source_url")
+  imageUrl           String?  @map("image_url")
+  artisanInterviewed String?  @map("artisan_interviewed")
+  description        String?  @db.Text
+  createdAt          DateTime @default(now()) @map("created_at")
 
   post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
 
@@ -309,6 +333,7 @@ model Comment {
   authorId  String    @map("author_id") @db.Uuid
   parentId  String?   @map("parent_id") @db.Uuid
   content   String    @db.Text
+  isEdited  Boolean   @default(false) @map("is_edited")
   isHidden  Boolean   @default(false) @map("is_hidden")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -355,6 +380,27 @@ model PostBookmark {
   @@map("post_bookmarks")
 }
 
+model PostShare {
+  id         String    @id @default(uuid()) @db.Uuid
+  postId     String    @map("post_id") @db.Uuid
+  userId     String?   @map("user_id") @db.Uuid
+  shareType  ShareType @map("share_type")
+  caption    String?   @db.Text
+  shareToken String?   @unique @map("share_token")
+  clickCount Int       @default(0) @map("click_count")
+  expiresAt  DateTime? @map("expires_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  post Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([postId])
+  @@index([userId])
+  @@index([shareType])
+  @@index([createdAt])
+  @@map("post_shares")
+}
+
 model SavedVillage {
   id        String   @id @default(uuid()) @db.Uuid
   villageId String   @map("village_id") @db.Uuid
@@ -393,6 +439,8 @@ model Report {
   post       Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
   comment    Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
+  @@unique([reporterId, postId])
+  @@unique([reporterId, commentId])
   @@index([status])
   @@index([targetType])
   @@index([postId])
@@ -408,16 +456,19 @@ model Report {
 model ChatSession {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
+  villageId String?   @map("village_id") @db.Uuid
   title     String?
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  village     CraftVillage? @relation(fields: [villageId], references: [id], onDelete: SetNull)
   messages    ChatMessage[]
   itineraries Itinerary[]
 
   @@index([userId])
+  @@index([villageId])
   @@index([deletedAt])
   @@map("chat_sessions")
 }
