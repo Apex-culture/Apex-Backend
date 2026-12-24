@@ -15,6 +15,7 @@ describe('AuthService', () => {
   const mockUser = {
     id: 'user-uuid-1',
     email: 'test@apex.local',
+    phoneNumber: null,
     passwordHash: 'hashed-password',
     fullName: 'Test User',
     role: UserRole.MEMBER,

@@ -54,6 +54,8 @@ async function main() {
       shortDescription: 'Làng gốm cổ truyền nổi tiếng bên bờ sông Hồng.',
       description:
         'Làng gốm Bát Tràng có lịch sử hàng trăm năm, nổi tiếng với các sản phẩm gốm gia dụng, gốm tâm linh và gốm nghệ thuật.',
+      history:
+        'Hình thành từ thời nhà Lý (thế kỷ XIV–XV) khi các nghệ nhân gốm từ Bồ Bát (Ninh Bình) di cư ra Thăng Long lập làng ven sông Hồng.',
       address: 'Xã Bát Tràng, Huyện Gia Lâm',
       province: 'Hà Nội',
       region: Region.NORTH,
@@ -62,6 +64,7 @@ async function main() {
       openingHours: '08:00 - 17:30',
       estimatedCost: 150000,
       visitDurationMinutes: 180,
+      isVerified: true,
       status: VillageStatus.ACTIVE,
     },
     {
@@ -71,6 +74,8 @@ async function main() {
       shortDescription: 'Cái nôi của nghề dệt lụa tơ tằm Hà Đông.',
       description:
         'Làng lụa Vạn Phúc nổi tiếng với các sản phẩm lụa tơ tằm mềm mại, hoa văn tinh xảo.',
+      history:
+        'Có bề dày hơn 1.000 năm tuổi, từng được chọn làm lụa tiến vua dưới triều Nguyễn và giới thiệu tại các hội chợ quốc tế Marseille, Paris.',
       address: 'Phường Vạn Phúc, Quận Hà Đông',
       province: 'Hà Nội',
       region: Region.NORTH,
@@ -79,6 +84,7 @@ async function main() {
       openingHours: '08:00 - 18:00',
       estimatedCost: 100000,
       visitDurationMinutes: 120,
+      isVerified: true,
       status: VillageStatus.ACTIVE,
     },
     {
@@ -88,6 +94,8 @@ async function main() {
       shortDescription: 'Làng nghề mộc truyền thống gắn liền với phố cổ Hội An.',
       description:
         'Làng mộc Kim Bồng nổi tiếng với nghề đóng tàu thuyền và chạm khắc gỗ kiến trúc.',
+      history:
+        'Hình thành từ thế kỷ XVI, các nghệ nhân Kim Bồng góp phần xây dựng nên kiến trúc gỗ đặc sắc của đô thị cổ Hội An và kinh thành Huế.',
       address: 'Xã Cẩm Kim, Thành phố Hội An',
       province: 'Quảng Nam',
       region: Region.CENTRAL,
@@ -96,6 +104,27 @@ async function main() {
       openingHours: '08:00 - 17:00',
       estimatedCost: 120000,
       visitDurationMinutes: 150,
+      isVerified: true,
+      status: VillageStatus.ACTIVE,
+    },
+    {
+      craftTypeId: craftTypes['dan-lat'],
+      name: 'Làng chiếu Định Yên',
+      slug: 'lang-chieu-dinh-yen',
+      shortDescription: 'Làng nghề dệt chiếu truyền thống nổi tiếng vùng Đồng Tháp Mười.',
+      description:
+        'Làng chiếu Định Yên nổi tiếng với kỹ thuật nhuộm lát, dệt chiếu bông rực rỡ và nét văn hóa chợ chiếu đêm độc đáo.',
+      history:
+        'Tồn tại hơn 100 năm bên bờ sông Hậu, nghề dệt chiếu Định Yên đã được công nhận là Di sản văn hóa phi vật thể quốc gia.',
+      address: 'Xã Định Yên, Huyện Lấp Vò',
+      province: 'Đồng Tháp',
+      region: Region.SOUTH,
+      latitude: 10.3046,
+      longitude: 105.6277,
+      openingHours: '07:30 - 17:00',
+      estimatedCost: 80000,
+      visitDurationMinutes: 120,
+      isVerified: true,
       status: VillageStatus.ACTIVE,
     },
   ];
