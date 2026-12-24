@@ -8,324 +8,454 @@ datasource db {
 }
 
 // ============================================================================
-// ENUMS — Đồng bộ với @apex/shared (Apex-Frontend) & craft-heritage-guardrails
+// ENUMS
 // ============================================================================
-
-enum PublishStatus {
-  DRAFT
-  PUBLISHED
-}
-
-enum ModerationStatus {
-  PENDING
-  APPROVED
-  REVISION_REQUESTED
-  REJECTED
-  PUBLISHED
-}
-
-enum ContributionType {
-  video
-  photo
-  interview
-}
 
 enum UserRole {
-  explorer
-  teacher
-  contributor
-  admin
+  MEMBER
+  ARTISAN
+  ADMIN
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Region {
+  NORTH
+  CENTRAL
+  SOUTH
+}
+
+enum VillageStatus {
+  ACTIVE
+  INACTIVE
+  PENDING
+}
+
+enum PostStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  REJECTED
+  HIDDEN
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum ReportTargetType {
+  POST
+  COMMENT
+}
+
+enum ReportReason {
+  INACCURATE_INFO
+  SPAM_OR_ADS
+  INAPPROPRIATE_LANGUAGE
+  COPYRIGHT_VIOLATION
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+enum ChatSender {
+  USER
+  ASSISTANT
+  SYSTEM
 }
 
 // ============================================================================
-// 1. VILLAGES & CRAFT STEPS (Làng nghề & Quy trình thủ công)
-// ============================================================================
-
-model Village {
-  id                String        @id @default(cuid())
-  slug              String        @unique
-  name              String
-  province          String
-  district          String
-  region            String        // 'Miền Bắc' | 'Miền Trung' | 'Miền Nam'
-  category          String        // 'Gốm' | 'Mộc' | 'Dệt' | 'Tranh' | 'Đá'
-  heritage_age      String
-  short_description String
-  overview          String        @db.Text
-  cultural_meaning  String        @db.Text
-  hero_image        String
-  gallery           Json          @default("[]") // string[]
-  lat               Float
-  lng               Float
-  map_pos           Json          // { x: number, y: number }
-  pin_variant       String        @default("jade") // 'jade' | 'gold'
-  history_timeline  Json          @default("[]") // HistoricalMilestone[]
-  sources           Json          @default("[]") // SourceCitation[]
-  status            PublishStatus @default(DRAFT)
-  featured          Boolean       @default(false)
-  created_at        DateTime      @default(now())
-  updated_at        DateTime      @updatedAt
-
-  craft_steps     CraftStep[]
-  artisans        Artisan[]
-  glossary_terms  GlossaryTerm[]
-  library_media   LibraryMediaItem[]
-  learning_packs  LearningPack[]
-  quiz_questions  QuizQuestion[]
-  badges          HeritageBadge[]
-  contributions   ContributionSubmission[]
-
-  @@index([region])
-  @@index([category])
-  @@index([status])
-  @@index([featured])
-  @@map("villages")
-}
-
-model CraftStep {
-  id               String   @id @default(cuid())
-  village_id       String
-  step_order       Int
-  title            String
-  short_label      String
-  description      String   @db.Text
-  media_url        String
-  attribution_name String
-  consent_verified Boolean  @default(false)
-  created_at       DateTime @default(now())
-  updated_at       DateTime @updatedAt
-
-  village Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
-
-  @@unique([village_id, step_order])
-  @@index([village_id])
-  @@map("craft_steps")
-}
-
-// ============================================================================
-// 2. ARTISANS (Hồ sơ Nghệ nhân — bắt buộc consent_verified & attribution_name)
-// ============================================================================
-
-model Artisan {
-  id                     String        @id @default(cuid())
-  village_id             String
-  village_name           String
-  attribution_name       String
-  honorific_title        String
-  years_of_craft         Int
-  avatar_url             String
-  quote                  String        @db.Text
-  bio                    String        @db.Text
-  story_title            String
-  story_excerpt          String        @db.Text
-  video_url              String
-  video_duration         String
-  video_subtitle_preview String        @db.Text
-  workshop_address       String
-  etiquette_notes        Json          @default("[]") // string[]
-  consent_verified       Boolean       @default(false)
-  consent_signed_date    String?
-  status                 PublishStatus @default(DRAFT)
-  created_at             DateTime      @default(now())
-  updated_at             DateTime      @updatedAt
-
-  village       Village            @relation(fields: [village_id], references: [id], onDelete: Cascade)
-  library_media LibraryMediaItem[]
-
-  @@index([village_id])
-  @@index([status, consent_verified])
-  @@map("artisans")
-}
-
-// ============================================================================
-// 3. GLOSSARY & DIGITAL HERITAGE LIBRARY (Từ điển thuật ngữ & Thư viện số)
-// ============================================================================
-
-model GlossaryTerm {
-  id              String   @id @default(cuid())
-  village_id      String
-  term            String
-  category        String   // 'Kỹ thuật' | 'Nguyên liệu' | 'Công cụ' | 'Phong tục'
-  definition      String   @db.Text
-  example_context String   @db.Text
-  created_at      DateTime @default(now())
-  updated_at      DateTime @updatedAt
-
-  village Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
-
-  @@index([village_id])
-  @@index([category])
-  @@map("glossary_terms")
-}
-
-model LibraryMediaItem {
-  id               String   @id @default(cuid())
-  village_id       String
-  village_name     String
-  artisan_id       String?
-  title            String
-  subtitle         String
-  type             String   // 'Video' | 'Hình ảnh' | 'Tài liệu'
-  topic            String   // 'Lịch sử' | 'Phong tục' | 'Thuật ngữ' | 'Quy trình'
-  thumbnail_url    String
-  duration         String?
-  source_citation  String
-  attribution_name String
-  summary          String   @db.Text
-  created_at       DateTime @default(now())
-  updated_at       DateTime @updatedAt
-
-  village Village  @relation(fields: [village_id], references: [id], onDelete: Cascade)
-  artisan Artisan? @relation(fields: [artisan_id], references: [id], onDelete: SetNull)
-
-  @@index([village_id])
-  @@index([type])
-  @@index([topic])
-  @@map("library_media")
-}
-
-// ============================================================================
-// 4. LEARNING PACKS, QUIZZES & HERITAGE BADGES (Học tập tương tác)
-// ============================================================================
-
-model LearningPack {
-  id                String   @id @default(cuid())
-  village_id        String
-  village_slug      String
-  village_name      String
-  title             String
-  estimated_minutes Int
-  badge_id          String
-  cards             Json     @default("[]") // KnowledgeCard[]
-  created_at        DateTime @default(now())
-  updated_at        DateTime @updatedAt
-
-  village Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
-
-  @@index([village_id])
-  @@index([village_slug])
-  @@map("learning_packs")
-}
-
-model QuizQuestion {
-  id             String   @id @default(cuid())
-  village_id     String
-  category_label String
-  question       String   @db.Text
-  options        Json     // [string, string, string, string]
-  correct_index  Int
-  explanation    String   @db.Text
-  created_at     DateTime @default(now())
-  updated_at     DateTime @updatedAt
-
-  village Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
-
-  @@index([village_id])
-  @@map("quiz_questions")
-}
-
-model HeritageBadge {
-  id               String   @id @default(cuid())
-  village_id       String
-  name             String
-  subtitle         String
-  icon_key         String   // 'pottery' | 'gate' | 'fan' | 'lotus' | 'stone' | 'silk'
-  points           Int      @default(50)
-  requirement_text String
-  created_at       DateTime @default(now())
-
-  village     Village     @relation(fields: [village_id], references: [id], onDelete: Cascade)
-  user_badges UserBadge[]
-
-  @@index([village_id])
-  @@map("heritage_badges")
-}
-
-// ============================================================================
-// 5. USERS, USER BADGES & ASSISTED CONTRIBUTIONS (Người dùng & Đóng góp CMS)
+// GROUP 1: USERS & AUTHENTICATION
 // ============================================================================
 
 model User {
-  id                  String   @id @default(cuid())
-  name                String
-  handle              String   @unique
-  email               String   @unique
-  password_hash       String
-  role                UserRole @default(explorer)
-  avatar_initials     String
-  points              Int      @default(0)
-  completed_lessons   Json     @default("[]") // string[] (LearningPack IDs)
-  saved_village_ids   Json     @default("[]") // string[]
-  saved_media_ids     Json     @default("[]") // string[]
-  visited_village_ids Json     @default("[]") // string[]
-  created_at          DateTime @default(now())
-  updated_at          DateTime @updatedAt
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  fullName     String    @map("full_name")
+  role         UserRole  @default(MEMBER)
+  avatarUrl    String?   @map("avatar_url")
+  bio          String?   @db.Text
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
 
-  badges        UserBadge[]
-  contributions ContributionSubmission[]
-  feedbacks     SupportFeedback[]
+  artisanProfile    ArtisanProfile?  @relation("UserArtisanProfile")
+  verifiedArtisans  ArtisanProfile[] @relation("VerifiedArtisans")
+  refreshTokens     RefreshToken[]
+  posts             Post[]           @relation("PostAuthor")
+  moderatedPosts    Post[]           @relation("PostModerator")
+  comments          Comment[]
+  postLikes         PostLike[]
+  postBookmarks     PostBookmark[]
+  savedVillages     SavedVillage[]
+  reportsSubmitted  Report[]         @relation("ReportReporter")
+  reportsResolved   Report[]         @relation("ReportResolver")
+  chatSessions      ChatSession[]
+  itineraries       Itinerary[]
 
+  @@index([role])
+  @@index([isActive])
+  @@index([deletedAt])
   @@map("users")
 }
 
-model UserBadge {
-  id         String   @id @default(cuid())
-  user_id    String
-  badge_id   String
-  village_id String
-  score      Int
-  earned_at  DateTime @default(now())
+model ArtisanProfile {
+  id                    String             @id @default(uuid()) @db.Uuid
+  userId                String             @unique @map("user_id") @db.Uuid
+  craftVillageId        String?            @map("craft_village_id") @db.Uuid
+  craftName             String             @map("craft_name")
+  yearsOfExperience     Int?               @map("years_of_experience")
+  workshopAddress       String?            @map("workshop_address")
+  businessLicenseNumber String?            @map("business_license_number")
+  businessLicenseUrl    String?            @map("business_license_url")
+  verificationStatus    VerificationStatus @default(PENDING) @map("verification_status")
+  rejectionReason       String?            @map("rejection_reason") @db.Text
+  verifiedAt            DateTime?          @map("verified_at")
+  verifiedById          String?            @map("verified_by_id") @db.Uuid
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
 
-  user  User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  badge HeritageBadge @relation(fields: [badge_id], references: [id], onDelete: Cascade)
+  user         User          @relation("UserArtisanProfile", fields: [userId], references: [id], onDelete: Cascade)
+  craftVillage CraftVillage? @relation(fields: [craftVillageId], references: [id], onDelete: SetNull)
+  verifiedBy   User?         @relation("VerifiedArtisans", fields: [verifiedById], references: [id], onDelete: SetNull)
 
-  @@unique([user_id, badge_id])
-  @@index([user_id])
-  @@map("user_badges")
+  @@index([verificationStatus])
+  @@index([craftVillageId])
+  @@map("artisan_profiles")
 }
 
-model ContributionSubmission {
-  id               String           @id @default(cuid())
-  title            String
-  description      String           @db.Text
-  village_id       String
-  village_name     String
-  type             ContributionType
-  media_url        String
-  attribution_name String
-  contributor_role String           // 'Nghệ nhân' | 'Cộng tác viên'
-  source_note      String           @db.Text
-  consent_verified Boolean          @default(false)
-  status           ModerationStatus @default(PENDING)
-  reviewer_note    String?          @db.Text
-  submitted_by_id  String?
-  submitted_at     DateTime         @default(now())
-  updated_at       DateTime         @updatedAt
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
 
-  village      Village @relation(fields: [village_id], references: [id], onDelete: Cascade)
-  submitted_by User?   @relation(fields: [submitted_by_id], references: [id], onDelete: SetNull)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([village_id])
-  @@index([status])
-  @@index([submitted_by_id])
-  @@map("contributions")
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 // ============================================================================
-// 6. SUPPORT & COMMUNITY FEEDBACK (Trợ giúp & Phản hồi chỉnh sửa tư liệu)
+// GROUP 2: CRAFT VILLAGES
 // ============================================================================
 
-model SupportFeedback {
-  id         String   @id @default(cuid())
-  user_id    String?
-  message    String   @db.Text
-  category   String   @default("content_feedback") // 'content_feedback' | 'bug_report' | 'general'
-  status     String   @default("OPEN")             // 'OPEN' | 'RESOLVED'
-  created_at DateTime @default(now())
+model CraftType {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  slug        String   @unique
+  description String?  @db.Text
+  iconUrl     String?  @map("icon_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  villages CraftVillage[]
+
+  @@map("craft_types")
+}
+
+model CraftVillage {
+  id                   String        @id @default(uuid()) @db.Uuid
+  craftTypeId          String        @map("craft_type_id") @db.Uuid
+  name                 String
+  slug                 String        @unique
+  shortDescription     String?       @map("short_description")
+  description          String?       @db.Text
+  address              String
+  province             String
+  region               Region
+  latitude             Decimal?      @db.Decimal(10, 7)
+  longitude            Decimal?      @db.Decimal(10, 7)
+  openingHours         String?       @map("opening_hours")
+  estimatedCost        Decimal?      @map("estimated_cost") @db.Decimal(12, 2)
+  visitDurationMinutes Int?          @map("visit_duration_minutes")
+  thumbnailUrl         String?       @map("thumbnail_url")
+  viewCount            Int           @default(0) @map("view_count")
+  status               VillageStatus @default(ACTIVE)
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+  deletedAt            DateTime?     @map("deleted_at")
+
+  craftType       CraftType           @relation(fields: [craftTypeId], references: [id], onDelete: Restrict)
+  experiences     VillageExperience[]
+  artisanProfiles ArtisanProfile[]
+  posts           Post[]
+  savedByUsers    SavedVillage[]
+
+  @@index([craftTypeId])
+  @@index([region])
+  @@index([province])
+  @@index([status])
+  @@index([viewCount])
+  @@index([deletedAt])
+  @@map("craft_villages")
+}
+
+model VillageExperience {
+  id              String    @id @default(uuid()) @db.Uuid
+  villageId       String    @map("village_id") @db.Uuid
+  title           String
+  description     String?   @db.Text
+  durationMinutes Int?      @map("duration_minutes")
+  estimatedCost   Decimal?  @map("estimated_cost") @db.Decimal(12, 2)
+  imageUrl        String?   @map("image_url")
+  isActive        Boolean   @default(true) @map("is_active")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  village CraftVillage @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  @@index([villageId])
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("village_experiences")
+}
+
+// ============================================================================
+// GROUP 3: COMMUNITY POSTS
+// ============================================================================
+
+model Post {
+  id                      String     @id @default(uuid()) @db.Uuid
+  authorId                String     @map("author_id") @db.Uuid
+  villageId               String?    @map("village_id") @db.Uuid
+  proposedVillageName     String?    @map("proposed_village_name")
+  proposedVillageProvince String?    @map("proposed_village_province")
+  proposedVillageRegion   Region?    @map("proposed_village_region")
+  title                   String
+  content                 String     @db.Text
+  status                  PostStatus @default(DRAFT)
+  isVerified              Boolean    @default(false) @map("is_verified")
+  verifiedLabel           String?    @map("verified_label")
+  rejectionOrHideReason   String?    @map("rejection_or_hide_reason") @db.Text
+  moderatedById           String?    @map("moderated_by_id") @db.Uuid
+  moderatedAt             DateTime?  @map("moderated_at")
+  publishedAt             DateTime?  @map("published_at")
+  createdAt               DateTime   @default(now()) @map("created_at")
+  updatedAt               DateTime   @updatedAt @map("updated_at")
+  deletedAt               DateTime?  @map("deleted_at")
+
+  author      User           @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  village     CraftVillage?  @relation(fields: [villageId], references: [id], onDelete: SetNull)
+  moderatedBy User?          @relation("PostModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  media       PostMedia[]
+  evidences   PostEvidence[]
+  comments    Comment[]
+  likes       PostLike[]
+  bookmarks   PostBookmark[]
+  reports     Report[]
+
+  @@index([authorId])
+  @@index([villageId])
+  @@index([status])
+  @@index([isVerified])
+  @@index([publishedAt])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("posts")
+}
+
+model PostMedia {
+  id        String    @id @default(uuid()) @db.Uuid
+  postId    String    @map("post_id") @db.Uuid
+  mediaType MediaType @map("media_type")
+  url       String
+  caption   String?
+  sortOrder Int       @default(0) @map("sort_order")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@map("post_media")
+}
+
+model PostEvidence {
+  id          String   @id @default(uuid()) @db.Uuid
+  postId      String   @map("post_id") @db.Uuid
+  title       String
+  sourceUrl   String?  @map("source_url")
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@map("post_evidences")
+}
+
+// ============================================================================
+// GROUP 4: COMMUNITY INTERACTIONS
+// ============================================================================
+
+model Comment {
+  id        String    @id @default(uuid()) @db.Uuid
+  postId    String    @map("post_id") @db.Uuid
+  authorId  String    @map("author_id") @db.Uuid
+  parentId  String?   @map("parent_id") @db.Uuid
+  content   String    @db.Text
+  isHidden  Boolean   @default(false) @map("is_hidden")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  post    Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+  reports Report[]
+
+  @@index([postId])
+  @@index([authorId])
+  @@index([parentId])
+  @@index([deletedAt])
+  @@map("comments")
+}
+
+model PostLike {
+  id        String   @id @default(uuid()) @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId])
+  @@map("post_likes")
+}
+
+model PostBookmark {
+  id        String   @id @default(uuid()) @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId])
+  @@map("post_bookmarks")
+}
+
+model SavedVillage {
+  id        String   @id @default(uuid()) @db.Uuid
+  villageId String   @map("village_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  village CraftVillage @relation(fields: [villageId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([villageId, userId])
+  @@index([userId])
+  @@map("saved_villages")
+}
+
+// ============================================================================
+// GROUP 5: REPORTS & MODERATION
+// ============================================================================
+
+model Report {
+  id             String           @id @default(uuid()) @db.Uuid
+  reporterId     String           @map("reporter_id") @db.Uuid
+  targetType     ReportTargetType @map("target_type")
+  postId         String?          @map("post_id") @db.Uuid
+  commentId      String?          @map("comment_id") @db.Uuid
+  reason         ReportReason
+  description    String?          @db.Text
+  status         ReportStatus     @default(PENDING)
+  resolvedById   String?          @map("resolved_by_id") @db.Uuid
+  resolutionNote String?          @map("resolution_note") @db.Text
+  resolvedAt     DateTime?        @map("resolved_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  reporter   User     @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  resolvedBy User?    @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  post       Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment    Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@index([status])
-  @@index([user_id])
-  @@map("support_feedbacks")
+  @@index([targetType])
+  @@index([postId])
+  @@index([commentId])
+  @@index([reporterId])
+  @@map("reports")
+}
+
+// ============================================================================
+// GROUP 6: AI TRIP PLANNER
+// ============================================================================
+
+model ChatSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  title     String?
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    ChatMessage[]
+  itineraries Itinerary[]
+
+  @@index([userId])
+  @@index([deletedAt])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        String     @id @default(uuid()) @db.Uuid
+  sessionId String     @map("session_id") @db.Uuid
+  sender    ChatSender
+  content   String     @db.Text
+  metadata  Json?
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([createdAt])
+  @@map("chat_messages")
+}
+
+model Itinerary {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  sessionId       String?   @map("session_id") @db.Uuid
+  title           String
+  description     String?   @db.Text
+  region          Region?
+  durationDays    Int?      @map("duration_days")
+  estimatedBudget Decimal?  @map("estimated_budget") @db.Decimal(12, 2)
+  scheduleData    Json      @map("schedule_data")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session ChatSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([region])
+  @@index([deletedAt])
+  @@map("itineraries")
 }

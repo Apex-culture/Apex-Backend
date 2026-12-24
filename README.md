@@ -1,105 +1,187 @@
-# Apex Backend — Làng nghề Việt Nam Digital Cultural Archive API
+# APEX Backend — Làng nghề Việt Nam
 
-> *Làng nghề Việt Nam – Kết nối quá khứ, lan tỏa giá trị truyền thống*
-> **Giá trị cốt lõi:** Lưu giữ – Lan tỏa – Kết nối (100% phi thương mại, tuân thủ đạo đức số hóa di sản & quyền ghi công nghệ nhân).
+Backend Base được xây dựng theo kiến trúc **Modular Monolith** với **NestJS + TypeScript + Prisma ORM + PostgreSQL (Docker)**.
 
-## 1. Kiến trúc hệ thống (Solution Architecture)
+---
+
+## 1. Yêu cầu môi trường
+
+- **Node.js** >= 20 (khuyến nghị Node 22 LTS)
+- **npm** >= 10
+- **Docker** & **Docker Compose** (để chạy PostgreSQL local)
+
+---
+
+## 2. Hướng dẫn khởi chạy nhanh cho thành viên mới
+
+```bash
+git clone <repository-url>
+cd Apex-Backend
+npm install
+cp .env.example .env
+npm run db:up
+npm run db:deploy
+npm run db:seed
+npm run start:dev
+```
+
+> Trên Windows PowerShell, thay `cp .env.example .env` bằng `Copy-Item .env.example .env`.
+
+---
+
+## 3. Sơ đồ kiến trúc (Architecture Diagram)
 
 ```mermaid
 flowchart LR
-    Mobile["Apex Mobile App<br/>(Expo / React Native)"] -->|REST JSON + JWT| API["Apex Backend API<br/>(Express + TypeScript + Zod)"]
-    Admin["Apex Web Admin CMS<br/>(Next.js App Router)"] -->|REST JSON + Admin JWT| API
-    API -->|Prisma ORM| DB[("PostgreSQL<br/>(Docker / Supabase / Neon)")]
-    API -.->|Media URLs| Media["Cloudinary / YouTube<br/>(WebP & Subtitled Video)"]
+  Client["Client (Mobile / Web)"] --> Middleware["Helmet + CORS + Rate Limit (Throttler)"]
+  Middleware --> Guards["JwtAuthGuard + RolesGuard"]
+  Guards --> Pipes["Global ValidationPipe"]
+  Pipes --> Controller["Controller (HTTP Layer)"]
+  Controller --> Service["Service (Business Logic)"]
+  Service --> Repository["Repository (Data Access)"]
+  Repository --> Prisma["Prisma ORM"]
+  Prisma --> DB[("PostgreSQL (Docker)")]
 ```
 
-## 2. Tech Stack
+---
 
-- **Runtime & Language:** Node.js + TypeScript (`strict: true`)
-- **HTTP Framework:** Express + Helmet + CORS + Morgan
-- **Database & ORM:** PostgreSQL + Prisma ORM (`prisma/schema.prisma`)
-- **Validation & Security:** Zod + JWT (`jsonwebtoken`) + `bcryptjs` + RBAC (`explorer`, `contributor`, `admin`)
-- **Testing:** Vitest + Supertest
+## 4. Cấu trúc thư mục
 
-## 3. Ràng buộc đạo đức số hóa bắt buộc (`craft-heritage-guardrails`)
-
-- **Phi thương mại:** Tuyệt đối không chứa giỏ hàng, thanh toán, bảng giá hay mã giảm giá.
-- **Chặn xuất bản thiếu đồng thuận (`publishGuard`):**
-  - API Admin trả về `422 ETHICAL_GUARDRAIL_BLOCKED` nếu cố xuất bản hồ sơ nghệ nhân (`status = 'PUBLISHED'`) hoặc duyệt bài đóng góp (`APPROVED` / `PUBLISHED`) khi `consent_verified !== true`, thiếu `attribution_name` hoặc thiếu `village_id`.
-  - API công khai (`/api/v1/artisans`, `/api/v1/villages`) **chỉ** trả về bản ghi `status = 'PUBLISHED'` và `consent_verified = true`.
-- **Trải nghiệm mở cho người trẻ:** Toàn bộ endpoint khám phá bản đồ, thư viện, từ điển, thẻ học và làm quiz đều **không bắt buộc đăng nhập**.
-
-## 4. RESTful API Contract (`/api/v1`)
-
-| Method | Path | Auth / Role | Mô tả |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Public | Kiểm tra trạng thái dịch vụ |
-| `POST` | `/api/v1/auth/register` | Public | Đăng ký tài khoản (`explorer` / `contributor`) |
-| `POST` | `/api/v1/auth/login` | Public | Đăng nhập, trả về JWT + `UserProfile` |
-| `GET` | `/api/v1/auth/me` | Authenticated | Lấy thông tin người dùng & huy hiệu |
-| `GET` | `/api/v1/villages` | Public | Danh sách làng nghề `PUBLISHED` (lọc `region`, `category`, `featured`, `search` không dấu) |
-| `GET` | `/api/v1/villages/:slug` | Public | Chi tiết làng nghề kèm `craft_steps`, `artisans`, `glossary_terms` |
-| `GET` | `/api/v1/artisans` | Public | Danh sách nghệ nhân (`PUBLISHED` & `consent_verified = true`) |
-| `GET` | `/api/v1/artisans/:id` | Public | Chi tiết hồ sơ nghệ nhân đã xuất bản |
-| `GET` | `/api/v1/glossary` | Public | Từ điển thuật ngữ nghề (lọc `village_id`, `category`, `search`) |
-| `GET` | `/api/v1/library` | Public | Thư viện số di sản (lọc `village_id`, `type`, `topic`, `search`) |
-| `GET` | `/api/v1/learning/packs` | Public | Danh sách bộ thẻ học tập tương tác |
-| `GET` | `/api/v1/learning/packs/:villageSlug` | Public | Bộ thẻ học tập theo làng nghề |
-| `GET` | `/api/v1/learning/badges` | Public | Danh sách Huy hiệu Di sản |
-| `GET` | `/api/v1/quizzes` | Public | Danh sách câu hỏi trắc nghiệm (`?village_id=...`) |
-| `POST` | `/api/v1/quizzes/:villageId/submit` | Optional Auth | Chấm điểm Quiz (`>= 80%` mở khóa Huy hiệu & cộng điểm nếu đã đăng nhập) |
-| `GET` | `/api/v1/support/faqs` | Public | Danh sách câu hỏi thường gặp (FAQ) |
-| `GET` | `/api/v1/explorer/saved` | Authenticated | Danh sách làng nghề & tư liệu đã lưu |
-| `POST` | `/api/v1/explorer/saved/villages/:villageId` | Authenticated | Lưu / bỏ lưu làng nghề yêu thích |
-| `POST` | `/api/v1/explorer/saved/media/:mediaId` | Authenticated | Lưu / bỏ lưu tư liệu thư viện |
-| `GET` | `/api/v1/explorer/history` | Authenticated | Lịch sử khám phá làng nghề |
-| `POST` | `/api/v1/explorer/history/villages/:villageId` | Authenticated | Ghi nhận đã ghé thăm làng nghề |
-| `GET` | `/api/v1/explorer/achievements` | Authenticated | Tiến độ & danh sách Huy hiệu Di sản |
-| `POST` | `/api/v1/explorer/learning-packs/:packId/complete` | Authenticated | Đánh dấu hoàn thành bộ thẻ học (+20 điểm) |
-| `POST` | `/api/v1/explorer/feedback` | Authenticated | Gửi phản hồi chỉnh sửa tư liệu / báo lỗi |
-| `GET` | `/api/v1/contributor/contributions` | Authenticated | Danh sách tư liệu đã đóng góp |
-| `POST` | `/api/v1/contributor/contributions` | Authenticated | Gửi tư liệu đóng góp cộng đồng (mặc định `PENDING`) |
-| `GET` | `/api/v1/admin/feedback` | `admin` | Hộp thư phản hồi từ cộng đồng |
-| `GET` | `/api/v1/admin/dashboard` | `admin` | Thống kê tổng quan CMS |
-| `GET/POST/PATCH/DELETE` | `/api/v1/admin/villages` | `admin` | Quản trị làng nghề |
-| `GET/POST/PATCH` | `/api/v1/admin/artisans` | `admin` | Quản trị hồ sơ nghệ nhân (Assisted CMS) |
-| `POST` | `/api/v1/admin/artisans/:id/publish` | `admin` | Xuất bản nghệ nhân (kiểm tra `consent_verified`) |
-| `GET` | `/api/v1/admin/contributions` | `admin` | Hàng đợi kiểm duyệt đóng góp |
-| `PATCH` | `/api/v1/admin/contributions/:id/consent` | `admin` | Cập nhật xác nhận đồng thuận tư liệu |
-| `PATCH` | `/api/v1/admin/contributions/:id/moderate` | `admin` | Duyệt / Yêu cầu chỉnh sửa / Xuất bản đóng góp |
-| `POST/DELETE` | `/api/v1/admin/glossary` | `admin` | Quản trị từ điển thuật ngữ |
-| `POST/DELETE` | `/api/v1/admin/quizzes` | `admin` | Quản trị ngân hàng câu hỏi Quiz |
-
-## 5. Hướng dẫn chạy nhanh (Local Development)
-
-```bash
-# 1. Tạo file môi trường
-cp .env.example .env
-
-# 2. Khởi chạy PostgreSQL bằng Docker (tùy chọn)
-docker compose up -d
-
-# 3. Cài đặt dependencies & sinh Prisma Client
-npm install
-npm run prisma:generate
-
-# 4. Đẩy schema và seed dữ liệu mẫu 4 làng nghề thí điểm
-npm run prisma:push
-npm run prisma:seed
-
-# 5. Chạy server development (cổng 4000)
-npm run dev
+```text
+├── prisma/
+│   ├── schema.prisma
+│   ├── migrations/
+│   └── seed.ts
+├── src/
+│   ├── common/
+│   │   ├── decorators/     # @Public, @Roles, @CurrentUser
+│   │   ├── filters/        # AllExceptionsFilter
+│   │   ├── guards/         # JwtAuthGuard, RolesGuard
+│   │   ├── interceptors/   # LoggingInterceptor, TransformResponseInterceptor
+│   │   ├── interfaces/     # ApiResponse, ApiErrorResponse, JwtPayload
+│   │   └── pipes/          # Global ValidationPipe
+│   ├── config/
+│   │   └── configuration.ts
+│   ├── database/
+│   │   ├── prisma.module.ts
+│   │   └── prisma.service.ts
+│   ├── modules/
+│   │   ├── auth/
+│   │   ├── users/
+│   │   ├── craft-types/
+│   │   ├── craft-villages/
+│   │   ├── village-experiences/
+│   │   ├── posts/
+│   │   ├── comments/
+│   │   ├── interactions/
+│   │   ├── reports/
+│   │   ├── ai-trip-planner/
+│   │   ├── itineraries/
+│   │   └── admin/
+│   ├── app.controller.ts   # GET /api/v1/health
+│   ├── app.module.ts
+│   ├── app.repository.ts
+│   ├── app.service.ts
+│   └── main.ts
+├── test/
+│   ├── app.e2e-spec.ts
+│   └── jest-e2e.json
+├── docker-compose.yml
+├── Dockerfile
+├── eslint.config.mjs
+├── .prettierrc
+├── .env.example
+└── package.json
 ```
 
-### Kiểm tra Build & Test
+---
 
-```bash
-npm run typecheck
-npm run build
-npm test
+## 5. Cấu hình Environment Variables (`.env`)
+
+Sao chép từ `.env.example` sang `.env`:
+
+```env
+NODE_ENV=development
+PORT=3000
+CORS_ORIGIN=http://localhost:3000,http://localhost:3001,http://localhost:8081,http://localhost:19006
+
+THROTTLE_TTL=60000
+THROTTLE_LIMIT=60
+
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=password
+POSTGRES_DB=apex_db
+POSTGRES_PORT=5432
+
+# Chạy Backend trực tiếp trên máy tính -> dùng localhost
+DATABASE_URL="postgresql://postgres:password@localhost:5432/apex_db?schema=public"
+
+# Chạy Backend bên trong Docker Compose -> đổi localhost thành tên service `postgres`:
+# DATABASE_URL="postgresql://postgres:password@postgres:5432/apex_db?schema=public"
+
+JWT_SECRET=change_this_secret_to_a_long_random_string
+JWT_EXPIRES_IN=15m
+JWT_REFRESH_SECRET=change_this_refresh_secret_to_a_long_random_string
+JWT_REFRESH_EXPIRES_IN=7d
+
+SEED_ADMIN_EMAIL=admin@apex.local
+SEED_ADMIN_PASSWORD=ChangeMe123!
+SEED_ADMIN_NAME=Apex Admin
 ```
 
-### Tài khoản mẫu (sau khi chạy `npm run prisma:seed`)
+---
 
-- **Admin CMS:** `admin@apex-heritage.vn` / `Admin@123456`
-- **Explorer:** `minh.anh@apex-heritage.vn` / `Explorer@123`
+## 6. Luồng xác thực (Authentication & Guest Access Flow)
+
+- **Guest Access:** Các route gắn `@Public()` cho phép truy cập không cần JWT.
+- **Protected Routes:** Mặc định toàn bộ endpoint yêu cầu `Authorization: Bearer <accessToken>` hợp lệ.
+- **Refresh Token Rotation:**
+  - `POST /api/v1/auth/register` & `POST /api/v1/auth/login`: Cấp cặp `accessToken` + `refreshToken`, lưu bản băm SHA-256 của `refreshToken` vào bảng `refresh_tokens`.
+  - `POST /api/v1/auth/refresh`: Xác thực `refreshToken`, thu hồi token cũ và cấp cặp token mới. Nếu phát hiện dùng lại token đã thu hồi, hệ thống thu hồi toàn bộ phiên đăng nhập của user.
+  - `POST /api/v1/auth/logout`: Thu hồi `refreshToken` hiện tại.
+  - `GET /api/v1/auth/me`: Trả về thông tin user đang đăng nhập.
+
+---
+
+## 7. Docker, Prisma Migration & Seed
+
+- Khởi chạy / dừng PostgreSQL container:
+  ```bash
+  npm run db:up
+  npm run db:down
+  ```
+- Đồng bộ migration có sẵn: `npm run db:deploy`
+- Tạo migration mới khi sửa `prisma/schema.prisma`:
+  ```bash
+  npm run db:migrate -- --name <ten_migration>
+  ```
+- Generate Prisma Client: `npm run db:generate`
+- Chạy Seed dữ liệu mẫu: `npm run db:seed`
+- Mở Prisma Studio: `npm run db:studio`
+
+---
+
+## 8. Chạy Backend, Swagger & Kiểm thử
+
+- Chạy development: `npm run start:dev`
+- Kiểm tra Lint, TypeScript, Build & Tests:
+  ```bash
+  npm run lint
+  npm run typecheck
+  npm run build
+  npm test
+  npm run test:e2e
+  ```
+- **Health Check API:** `GET http://localhost:3000/api/v1/health`
+- **Swagger API Docs (chỉ bật ngoài `production`):** `http://localhost:3000/api/docs`
+
+---
+
+## 9. Quy ước Git & Quy tắc viết Module mới
+
+- **Nhánh:** `main` (production-ready), `develop` (tích hợp), `feature/*` (tính năng), `fix/*` (sửa lỗi). Không push trực tiếp vào `main`.
+- **Conventional Commits:** `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`.
+- **Phân tầng bắt buộc:** `Controller → DTO → Service → Repository → Prisma ORM → PostgreSQL`.
+  - Controller không chứa business logic, không inject `PrismaService` hay `Repository`.
+  - Service không inject `PrismaService` trực tiếp.
+  - Repository đóng gói toàn bộ truy vấn Prisma.
