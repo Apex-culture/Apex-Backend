@@ -5,14 +5,17 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { User } from '@prisma/client';
+import { UserRole, VerificationStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomUUID } from 'crypto';
 import { JwtPayload } from '../../../common/interfaces/api-response.interface';
 import { LoginDto } from '../dto/login.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
-import { RegisterDto } from '../dto/register.dto';
-import { AuthRepository } from '../repositories/auth.repository';
+import { RegisterAccountType, RegisterDto } from '../dto/register.dto';
+import {
+  AuthRepository,
+  UserWithArtisanProfile,
+} from '../repositories/auth.repository';
 
 @Injectable()
 export class AuthService {
@@ -23,23 +26,65 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const existing = await this.authRepository.findUserByEmail(dto.email);
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const existing = await this.authRepository.findUserByEmail(normalizedEmail);
     if (existing) {
       throw new ConflictException('Email is already registered');
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
+    const isArtisanRequest = dto.accountType === RegisterAccountType.ARTISAN;
+
+    let craftVillageId: string | null = null;
+    let craftTypeId: string | null = dto.craftTypeId ?? null;
+
+    if (isArtisanRequest && (dto.craftVillageId || dto.craftVillageSlug)) {
+      const village = await this.authRepository.findVillageByIdOrSlug(
+        dto.craftVillageId,
+        dto.craftVillageSlug,
+      );
+      if (village) {
+        craftVillageId = village.id;
+        craftTypeId = craftTypeId ?? village.craftTypeId;
+      }
+    }
+
+    const craftName =
+      dto.craftVillageType?.trim() || dto.artisanTitle?.trim() || 'Nghệ nhân';
+
     const user = await this.authRepository.createUser({
-      email: dto.email,
+      email: normalizedEmail,
       passwordHash,
-      fullName: dto.fullName,
+      fullName: dto.fullName.trim(),
+      phoneNumber: dto.phoneNumber?.trim() || null,
+      bio: isArtisanRequest ? dto.artisanTitle?.trim() || null : null,
+      // New artisan applicants receive immediate MEMBER permissions
+      // and are upgraded to ARTISAN once an Admin approves their profile.
+      role: UserRole.MEMBER,
+      ...(isArtisanRequest
+        ? {
+            artisanProfile: {
+              create: {
+                craftName,
+                craftVillageId,
+                craftTypeId,
+                workshopAddress: dto.workshopAddress?.trim() || null,
+                businessLicenseNumber:
+                  dto.businessLicenseNumber?.trim() || null,
+                businessLicenseUrl: dto.businessLicenseUrl?.trim() || null,
+                verificationStatus: VerificationStatus.PENDING,
+              },
+            },
+          }
+        : {}),
     });
 
     return this.issueTokenPair(user);
   }
 
   async login(dto: LoginDto) {
-    const user = await this.authRepository.findUserByEmail(dto.email);
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const user = await this.authRepository.findUserByEmail(normalizedEmail);
     if (!user || !user.isActive) {
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -116,17 +161,32 @@ export class AuthService {
       throw new UnauthorizedException('User not found');
     }
 
+    return this.mapAuthUser(user);
+  }
+
+  private mapAuthUser(user: UserWithArtisanProfile) {
     return {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
+      phoneNumber: user.phoneNumber,
       role: user.role,
       avatarUrl: user.avatarUrl,
       bio: user.bio,
+      artisanProfile: user.artisanProfile
+        ? {
+            id: user.artisanProfile.id,
+            craftName: user.artisanProfile.craftName,
+            craftVillageId: user.artisanProfile.craftVillageId,
+            craftTypeId: user.artisanProfile.craftTypeId,
+            businessLicenseUrl: user.artisanProfile.businessLicenseUrl,
+            verificationStatus: user.artisanProfile.verificationStatus,
+          }
+        : null,
     };
   }
 
-  private async issueTokenPair(user: User) {
+  private async issueTokenPair(user: UserWithArtisanProfile) {
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
@@ -156,12 +216,7 @@ export class AuthService {
     return {
       accessToken,
       refreshToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-      },
+      user: this.mapAuthUser(user),
     };
   }
 
