@@ -1,4 +1,12 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../../common/decorators/public.decorator';
 import { QueryCraftVillagesDto } from '../dto/query-craft-villages.dto';
@@ -16,5 +24,25 @@ export class CraftVillagesController {
   })
   findAll(@Query() query: QueryCraftVillagesDto) {
     return this.craftVillagesService.findAll(query);
+  }
+
+  @Public()
+  @Get(':slugOrId')
+  @ApiOperation({
+    summary:
+      'Get active craft village detail with trip-prep metadata & experiences',
+  })
+  findOne(@Param('slugOrId') slugOrId: string) {
+    return this.craftVillagesService.findOneActive(slugOrId);
+  }
+
+  @Public()
+  @Post(':id/view')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Atomically increment view_count for an active craft village',
+  })
+  incrementViewCount(@Param('id') id: string) {
+    return this.craftVillagesService.incrementViewCount(id);
   }
 }

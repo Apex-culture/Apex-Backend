@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsEmail,
   IsOptional,
   IsString,
   Matches,
@@ -16,6 +17,29 @@ export class UpdateUserDto {
   @MinLength(2, { message: 'Tên hiển thị phải có ít nhất 2 ký tự.' })
   @MaxLength(80, { message: 'Tên hiển thị tối đa 80 ký tự.' })
   fullName?: string;
+
+  @ApiPropertyOptional({ example: 'nguyen.van.a@example.com' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsEmail({}, { message: 'Email không đúng định dạng.' })
+  email?: string;
+
+  @ApiPropertyOptional({ example: '0901234567' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === ''
+      ? null
+      : typeof value === 'string'
+        ? value.trim()
+        : value,
+  )
+  @IsString()
+  @Matches(/^[0-9+\s()-]{8,20}$/, {
+    message: 'Số điện thoại phải từ 8–20 ký tự số hợp lệ.',
+  })
+  phoneNumber?: string | null;
 
   @ApiPropertyOptional({
     example: 'https://example.com/avatar.jpg',
@@ -43,4 +67,17 @@ export class UpdateUserDto {
   @IsString()
   @MaxLength(300, { message: 'Tiểu sử ngắn tối đa 300 ký tự.' })
   bio?: string | null;
+
+  @ApiPropertyOptional({ minLength: 8 })
+  @IsOptional()
+  @IsString()
+  @MinLength(8, { message: 'Mật khẩu hiện tại phải có ít nhất 8 ký tự.' })
+  currentPassword?: string;
+
+  @ApiPropertyOptional({ minLength: 8, maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MinLength(8, { message: 'Mật khẩu mới phải có ít nhất 8 ký tự.' })
+  @MaxLength(100, { message: 'Mật khẩu mới tối đa 100 ký tự.' })
+  newPassword?: string;
 }

@@ -58,8 +58,14 @@ export class RegisterDto {
   @IsUUID()
   craftTypeId?: string;
 
-  @ApiPropertyOptional({ example: 'Nghệ nhân làm gốm' })
+  @ApiPropertyOptional({ example: 'Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)' })
   @ValidateIf((o: RegisterDto) => o.accountType === RegisterAccountType.ARTISAN)
+  @IsString()
+  @MinLength(2)
+  craftVillageType?: string;
+
+  @ApiPropertyOptional({ example: 'Nghệ nhân làm gốm' })
+  @IsOptional()
   @IsString()
   @MinLength(2)
   artisanTitle?: string;

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { QueryCraftVillagesDto } from '../dto/query-craft-villages.dto';
 import { CraftVillagesRepository } from '../repositories/craft-villages.repository';
 
@@ -16,5 +16,29 @@ export class CraftVillagesService {
       longitude: v.longitude !== null ? Number(v.longitude) : null,
       estimatedCost: v.estimatedCost !== null ? Number(v.estimatedCost) : null,
     }));
+  }
+
+  async findOneActive(slugOrId: string) {
+    const village =
+      await this.craftVillagesRepository.findActiveBySlugOrId(slugOrId);
+
+    if (!village) {
+      throw new NotFoundException('Không tìm thấy làng nghề');
+    }
+
+    return village;
+  }
+
+  async incrementViewCount(id: string) {
+    const updated = await this.craftVillagesRepository.incrementViewCount(id);
+
+    if (!updated) {
+      throw new NotFoundException('Không tìm thấy làng nghề');
+    }
+
+    return {
+      villageId: updated.id,
+      viewCount: updated.viewCount,
+    };
   }
 }
