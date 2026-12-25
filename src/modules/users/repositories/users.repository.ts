@@ -134,7 +134,6 @@ export class UsersRepository {
             url: true,
           },
           orderBy: { sortOrder: 'asc' },
-          take: 1,
         },
       },
     });
