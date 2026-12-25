@@ -93,19 +93,16 @@ describe('AuthService', () => {
 
   it('should register an artisan applicant with MEMBER role and PENDING artisanProfile', async () => {
     authRepository.findUserByEmail.mockResolvedValue(null);
-    authRepository.findVillageByIdOrSlug.mockResolvedValue({
-      id: 'village-uuid-1',
-      craftTypeId: 'craft-type-uuid-1',
-    });
     authRepository.createUser.mockResolvedValue({
       ...mockUser,
       phoneNumber: '0905 412 868',
+      bio: 'Nghệ nhân làm gốm',
       artisanProfile: {
         id: 'artisan-profile-uuid-1',
         userId: mockUser.id,
-        craftTypeId: 'craft-type-uuid-1',
-        craftVillageId: 'village-uuid-1',
-        craftName: 'Nghệ nhân làm gốm',
+        craftTypeId: null,
+        craftVillageId: null,
+        craftName: 'Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)',
         yearsOfExperience: null,
         workshopAddress: null,
         businessLicenseNumber: null,
@@ -128,7 +125,7 @@ describe('AuthService', () => {
       fullName: 'Trần Văn Bảy',
       accountType: RegisterAccountType.ARTISAN,
       phoneNumber: '0905 412 868',
-      craftVillageSlug: 'gom-thanh-ha',
+      craftVillageType: 'Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)',
       artisanTitle: 'Nghệ nhân làm gốm',
       businessLicenseUrl: 'giay-phep-ho-kinh-doanh-gom.jpg',
     });
@@ -137,10 +134,21 @@ describe('AuthService', () => {
     expect(result.user.artisanProfile?.verificationStatus).toBe(
       VerificationStatus.PENDING,
     );
-    expect(result.user.artisanProfile?.craftName).toBe('Nghệ nhân làm gốm');
-    expect(authRepository.findVillageByIdOrSlug).toHaveBeenCalledWith(
-      undefined,
-      'gom-thanh-ha',
+    expect(result.user.artisanProfile?.craftName).toBe(
+      'Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)',
+    );
+    expect(authRepository.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phoneNumber: '0905 412 868',
+        bio: 'Nghệ nhân làm gốm',
+        artisanProfile: {
+          create: expect.objectContaining({
+            craftName: 'Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)',
+            businessLicenseUrl: 'giay-phep-ho-kinh-doanh-gom.jpg',
+            verificationStatus: VerificationStatus.PENDING,
+          }),
+        },
+      }),
     );
   });
 
