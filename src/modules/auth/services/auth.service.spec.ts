@@ -164,10 +164,11 @@ describe('AuthService', () => {
     ).rejects.toThrow(ConflictException);
   });
 
-  it('should login successfully with valid credentials', async () => {
+  it('should login successfully with valid credentials and return user role', async () => {
     const hash = await bcrypt.hash('Password123!', 10);
     authRepository.findUserByEmail.mockResolvedValue({
       ...mockUser,
+      role: UserRole.ADMIN,
       passwordHash: hash,
     });
     jwtService.signAsync
@@ -175,12 +176,96 @@ describe('AuthService', () => {
       .mockResolvedValueOnce('refresh-token');
 
     const result = await service.login({
-      email: 'test@apex.local',
+      email: '  TEST@APEX.LOCAL ',
       password: 'Password123!',
     });
 
+    expect(authRepository.findUserByEmail).toHaveBeenCalledWith('test@apex.local');
     expect(result.accessToken).toBe('access-token');
     expect(result.refreshToken).toBe('refresh-token');
+    expect(result.user.role).toBe(UserRole.ADMIN);
+  });
+
+  it('should throw UnauthorizedException when login email does not exist', async () => {
+    authRepository.findUserByEmail.mockResolvedValue(null);
+
+    await expect(
+      service.login({
+        email: 'missing@apex.local',
+        password: 'Password123!',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('should throw UnauthorizedException when login password is incorrect', async () => {
+    const hash = await bcrypt.hash('Password123!', 10);
+    authRepository.findUserByEmail.mockResolvedValue({
+      ...mockUser,
+      passwordHash: hash,
+    });
+
+    await expect(
+      service.login({
+        email: 'test@apex.local',
+        password: 'WrongPassword123!',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('should throw UnauthorizedException when user account is inactive', async () => {
+    const hash = await bcrypt.hash('Password123!', 10);
+    authRepository.findUserByEmail.mockResolvedValue({
+      ...mockUser,
+      isActive: false,
+      passwordHash: hash,
+    });
+
+    await expect(
+      service.login({
+        email: 'test@apex.local',
+        password: 'Password123!',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('should revoke specific refresh token on logout when refreshToken is provided', async () => {
+    authRepository.findRefreshTokenByHash.mockResolvedValue({
+      id: 'rt-1',
+      userId: mockUser.id,
+      tokenHash: 'hash',
+      expiresAt: new Date(Date.now() + 60000),
+      revokedAt: null,
+      createdAt: new Date(),
+    });
+
+    const result = await service.logout(mockUser.id, {
+      refreshToken: 'valid-refresh-token',
+    });
+
+    expect(result).toEqual({ revoked: true });
+    expect(authRepository.revokeRefreshToken).toHaveBeenCalledWith('rt-1');
+    expect(authRepository.revokeAllUserRefreshTokens).not.toHaveBeenCalled();
+  });
+
+  it('should revoke all user refresh tokens on logout when refreshToken is omitted', async () => {
+    const result = await service.logout(mockUser.id);
+
+    expect(result).toEqual({ revoked: true });
+    expect(authRepository.revokeAllUserRefreshTokens).toHaveBeenCalledWith(
+      mockUser.id,
+    );
+  });
+
+  it('should return current user profile on getMe', async () => {
+    authRepository.findUserById.mockResolvedValue({
+      ...mockUser,
+      role: UserRole.ARTISAN,
+    });
+
+    const result = await service.getMe(mockUser.id);
+
+    expect(result.id).toBe(mockUser.id);
+    expect(result.role).toBe(UserRole.ARTISAN);
   });
 
   it('should revoke all user refresh tokens if a revoked refresh token is reused', async () => {

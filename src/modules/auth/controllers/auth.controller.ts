@@ -25,6 +25,7 @@ import {
   LogoutResponseDto,
 } from '../dto/auth-response.dto';
 import { LoginDto } from '../dto/login.dto';
+import { LogoutDto } from '../dto/logout.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { AuthService } from '../services/auth.service';
@@ -75,7 +76,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Logout and revoke refresh token' })
   @ApiOkResponse({ type: LogoutResponseDto })
   @ApiUnauthorizedResponse({ description: 'Unauthorized' })
-  logout(@CurrentUser() user: JwtPayload, @Body() dto: RefreshTokenDto) {
+  logout(@CurrentUser() user: JwtPayload, @Body() dto?: LogoutDto) {
     return this.authService.logout(user.sub, dto);
   }
 
