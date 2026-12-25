@@ -1,17 +1,58 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PostStatus, VerificationStatus } from '@prisma/client';
 import { PostsService } from './posts.service';
 import { PostsRepository } from '../repositories/posts.repository';
 import { PrismaService } from '../../../database/prisma.service';
 
+const VILLAGE_ID = '11111111-1111-4111-8111-111111111111';
+const POST_ID_1 = '22222222-2222-4222-8222-222222222221';
+const POST_ID_2 = '22222222-2222-4222-8222-222222222222';
+
+function makeRawPost(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    id: POST_ID_1,
+    title: 'Một buổi sáng chuốt gốm',
+    content: 'Nội dung chi tiết trải nghiệm.',
+    likesCount: 12,
+    commentsCount: 3,
+    sharesCount: 2,
+    publishedAt: new Date('2026-12-20T08:00:00.000Z'),
+    author: {
+      id: 'user-1',
+      fullName: 'Trần Văn Bảy',
+      avatarUrl: 'https://example.com/avatar.jpg',
+      role: 'ARTISAN',
+      artisanProfile: { verificationStatus: VerificationStatus.APPROVED },
+    },
+    village: {
+      id: VILLAGE_ID,
+      name: 'Làng gốm Thanh Hà',
+      slug: 'lang-gom-thanh-ha',
+      province: 'Quảng Nam',
+      region: 'CENTRAL',
+    },
+    media: [],
+    ...overrides,
+  };
+}
+
 describe('PostsService & PostsRepository', () => {
   let service: PostsService;
   let repository: PostsRepository;
-  let prisma: { post: { findMany: jest.Mock } };
+  let prisma: {
+    post: {
+      findMany: jest.Mock;
+      findFirst: jest.Mock;
+      count: jest.Mock;
+    };
+  };
 
   beforeEach(() => {
     prisma = {
       post: {
         findMany: jest.fn(),
+        findFirst: jest.fn(),
+        count: jest.fn(),
       },
     };
     repository = new PostsRepository(prisma as unknown as PrismaService);
@@ -19,31 +60,10 @@ describe('PostsService & PostsRepository', () => {
   });
 
   it('filters published non-deleted posts by villageId and maps isVerifiedArtisan safely', async () => {
-    const villageId = '11111111-1111-4111-8111-111111111111';
     prisma.post.findMany.mockResolvedValue([
-      {
-        id: 'post-1',
-        title: 'Một buổi sáng chuốt gốm',
-        likesCount: 12,
-        commentsCount: 3,
-        author: {
-          id: 'user-1',
-          fullName: 'Trần Văn Bảy',
-          avatarUrl: 'https://example.com/avatar.jpg',
-          role: 'ARTISAN',
-          artisanProfile: { verificationStatus: VerificationStatus.APPROVED },
-        },
-        village: {
-          id: villageId,
-          name: 'Làng gốm Thanh Hà',
-          slug: 'lang-gom-thanh-ha',
-          province: 'Quảng Nam',
-          region: 'CENTRAL',
-        },
-        media: [],
-      },
-      {
-        id: 'post-2',
+      makeRawPost(),
+      makeRawPost({
+        id: POST_ID_2,
         title: 'Check-in cuối tuần',
         likesCount: 5,
         commentsCount: 1,
@@ -54,19 +74,11 @@ describe('PostsService & PostsRepository', () => {
           role: 'MEMBER',
           artisanProfile: null,
         },
-        village: {
-          id: villageId,
-          name: 'Làng gốm Thanh Hà',
-          slug: 'lang-gom-thanh-ha',
-          province: 'Quảng Nam',
-          region: 'CENTRAL',
-        },
-        media: [],
-      },
+      }),
     ]);
 
     const result = await service.findPublished({
-      villageId,
+      villageId: VILLAGE_ID,
       page: 2,
       limit: 10,
     });
@@ -76,7 +88,7 @@ describe('PostsService & PostsRepository', () => {
         where: {
           status: PostStatus.PUBLISHED,
           deletedAt: null,
-          villageId,
+          villageId: VILLAGE_ID,
         },
         skip: 10,
         take: 10,
@@ -110,6 +122,62 @@ describe('PostsService & PostsRepository', () => {
         skip: 0,
         take: 50,
       }),
+    );
+  });
+
+  it('returns paginated feed sorted by popular score with hasMore meta', async () => {
+    const lowScore = makeRawPost({
+      id: POST_ID_1,
+      likesCount: 2,
+      commentsCount: 1,
+    });
+    const highScore = makeRawPost({
+      id: POST_ID_2,
+      likesCount: 20,
+      commentsCount: 5,
+    });
+    prisma.post.count.mockResolvedValue(2);
+    prisma.post.findMany.mockResolvedValue([lowScore, highScore]);
+
+    const feed = await service.findFeed({ sort: 'popular', page: 1, limit: 1 });
+
+    expect(feed.items).toHaveLength(1);
+    expect(feed.items[0].id).toBe(POST_ID_2);
+    expect(feed.meta).toEqual({ page: 1, limit: 1, total: 2, hasMore: true });
+  });
+
+  it('throws BadRequestException when sort query is invalid', () => {
+    expect(() => service.findFeed({ sort: 'random' })).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('returns published post detail by UUID', async () => {
+    prisma.post.findFirst.mockResolvedValue(makeRawPost());
+
+    const post = await service.findPublishedById(POST_ID_1);
+
+    expect(prisma.post.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: POST_ID_1,
+          status: PostStatus.PUBLISHED,
+          deletedAt: null,
+        },
+      }),
+    );
+    expect(post.id).toBe(POST_ID_1);
+    expect(post.author.isVerifiedArtisan).toBe(true);
+  });
+
+  it('throws NotFoundException for missing, private, or non-UUID post id', async () => {
+    prisma.post.findFirst.mockResolvedValue(null);
+
+    await expect(service.findPublishedById(POST_ID_1)).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(service.findPublishedById('not-a-uuid')).rejects.toThrow(
+      NotFoundException,
     );
   });
 });
