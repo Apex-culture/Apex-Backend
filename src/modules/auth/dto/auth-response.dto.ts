@@ -1,5 +1,28 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
+import { UserRole, VerificationStatus } from '@prisma/client';
+
+export class AuthArtisanProfileDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'Nghệ nhân làm gốm' })
+  craftName: string;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  craftVillageId?: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  craftTypeId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  businessLicenseUrl?: string | null;
+
+  @ApiProperty({
+    enum: VerificationStatus,
+    example: VerificationStatus.PENDING,
+  })
+  verificationStatus: VerificationStatus;
+}
 
 export class AuthUserDto {
   @ApiProperty({ format: 'uuid' })
@@ -11,6 +34,9 @@ export class AuthUserDto {
   @ApiProperty({ example: 'Nguyễn Văn A' })
   fullName: string;
 
+  @ApiPropertyOptional({ example: '0905 412 868', nullable: true })
+  phoneNumber?: string | null;
+
   @ApiProperty({ enum: UserRole, example: UserRole.MEMBER })
   role: UserRole;
 
@@ -19,6 +45,9 @@ export class AuthUserDto {
 
   @ApiPropertyOptional({ nullable: true })
   bio?: string | null;
+
+  @ApiPropertyOptional({ type: AuthArtisanProfileDto, nullable: true })
+  artisanProfile?: AuthArtisanProfileDto | null;
 }
 
 export class AuthTokensResponseDto {

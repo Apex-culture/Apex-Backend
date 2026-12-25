@@ -2,8 +2,9 @@ import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import { UserRole } from '@prisma/client';
+import { UserRole, VerificationStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { RegisterAccountType } from '../dto/register.dto';
 import { AuthRepository } from '../repositories/auth.repository';
 import { AuthService } from './auth.service';
 
@@ -37,6 +38,7 @@ describe('AuthService', () => {
             findUserByEmail: jest.fn(),
             findUserById: jest.fn(),
             createUser: jest.fn(),
+            findVillageByIdOrSlug: jest.fn(),
             createRefreshToken: jest.fn(),
             findRefreshTokenByHash: jest.fn(),
             revokeRefreshToken: jest.fn(),
@@ -87,6 +89,59 @@ describe('AuthService', () => {
     expect(result.refreshToken).toBe('refresh-token');
     expect(result.user.email).toBe('test@apex.local');
     expect(authRepository.createRefreshToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('should register an artisan applicant with MEMBER role and PENDING artisanProfile', async () => {
+    authRepository.findUserByEmail.mockResolvedValue(null);
+    authRepository.findVillageByIdOrSlug.mockResolvedValue({
+      id: 'village-uuid-1',
+      craftTypeId: 'craft-type-uuid-1',
+    });
+    authRepository.createUser.mockResolvedValue({
+      ...mockUser,
+      phoneNumber: '0905 412 868',
+      artisanProfile: {
+        id: 'artisan-profile-uuid-1',
+        userId: mockUser.id,
+        craftTypeId: 'craft-type-uuid-1',
+        craftVillageId: 'village-uuid-1',
+        craftName: 'Nghệ nhân làm gốm',
+        yearsOfExperience: null,
+        workshopAddress: null,
+        businessLicenseNumber: null,
+        businessLicenseUrl: 'giay-phep-ho-kinh-doanh-gom.jpg',
+        verificationStatus: VerificationStatus.PENDING,
+        rejectionReason: null,
+        verifiedAt: null,
+        verifiedById: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+    jwtService.signAsync
+      .mockResolvedValueOnce('access-token')
+      .mockResolvedValueOnce('refresh-token');
+
+    const result = await service.register({
+      email: 'gom.tranbay@thanhha.vn',
+      password: 'Password123!',
+      fullName: 'Trần Văn Bảy',
+      accountType: RegisterAccountType.ARTISAN,
+      phoneNumber: '0905 412 868',
+      craftVillageSlug: 'gom-thanh-ha',
+      artisanTitle: 'Nghệ nhân làm gốm',
+      businessLicenseUrl: 'giay-phep-ho-kinh-doanh-gom.jpg',
+    });
+
+    expect(result.user.role).toBe(UserRole.MEMBER);
+    expect(result.user.artisanProfile?.verificationStatus).toBe(
+      VerificationStatus.PENDING,
+    );
+    expect(result.user.artisanProfile?.craftName).toBe('Nghệ nhân làm gốm');
+    expect(authRepository.findVillageByIdOrSlug).toHaveBeenCalledWith(
+      undefined,
+      'gom-thanh-ha',
+    );
   });
 
   it('should throw ConflictException when registering an existing email', async () => {

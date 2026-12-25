@@ -1,25 +1,53 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, RefreshToken, User } from '@prisma/client';
+import { ArtisanProfile, Prisma, RefreshToken, User } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
+
+export type UserWithArtisanProfile = User & {
+  artisanProfile?: ArtisanProfile | null;
+};
 
 @Injectable()
 export class AuthRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findUserByEmail(email: string): Promise<User | null> {
+  findUserByEmail(email: string): Promise<UserWithArtisanProfile | null> {
     return this.prisma.user.findFirst({
       where: { email, deletedAt: null },
+      include: { artisanProfile: true },
     });
   }
 
-  findUserById(id: string): Promise<User | null> {
+  findUserById(id: string): Promise<UserWithArtisanProfile | null> {
     return this.prisma.user.findFirst({
       where: { id, deletedAt: null },
+      include: { artisanProfile: true },
     });
   }
 
-  createUser(data: Prisma.UserCreateInput): Promise<User> {
-    return this.prisma.user.create({ data });
+  createUser(data: Prisma.UserCreateInput): Promise<UserWithArtisanProfile> {
+    return this.prisma.user.create({
+      data,
+      include: { artisanProfile: true },
+    });
+  }
+
+  async findVillageByIdOrSlug(
+    id?: string,
+    slug?: string,
+  ): Promise<{ id: string; craftTypeId: string } | null> {
+    if (id) {
+      return this.prisma.craftVillage.findFirst({
+        where: { id, deletedAt: null },
+        select: { id: true, craftTypeId: true },
+      });
+    }
+    if (slug) {
+      return this.prisma.craftVillage.findFirst({
+        where: { slug, deletedAt: null },
+        select: { id: true, craftTypeId: true },
+      });
+    }
+    return null;
   }
 
   createRefreshToken(
