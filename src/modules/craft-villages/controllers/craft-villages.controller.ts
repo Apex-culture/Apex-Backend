@@ -1,4 +1,11 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { OptionalAuth } from '../../../common/decorators/optional-auth.decorator';
@@ -13,20 +20,31 @@ export class CraftVillagesController {
 
   @Public()
   @Get()
-  @ApiOperation({ summary: 'List craft villages (base endpoint)' })
+  @ApiOperation({ summary: 'List active craft villages' })
   findAll() {
     return this.craftVillagesService.findAll();
   }
 
   @OptionalAuth()
-  @Get(':idOrSlug')
+  @Get(':slugOrId')
   @ApiOperation({
-    summary: 'Get an active craft village and its current-user bookmark state',
+    summary:
+      'Get active craft village detail with trip-prep metadata, experiences, and bookmark state',
   })
-  findPublicByIdOrSlug(
-    @Param('idOrSlug') idOrSlug: string,
+  findOne(
+    @Param('slugOrId') slugOrId: string,
     @CurrentUser() user?: JwtPayload,
   ) {
-    return this.craftVillagesService.findPublicByIdOrSlug(idOrSlug, user?.sub);
+    return this.craftVillagesService.findPublicByIdOrSlug(slugOrId, user?.sub);
+  }
+
+  @Public()
+  @Post(':id/view')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Atomically increment view_count for an active craft village',
+  })
+  incrementViewCount(@Param('id') id: string) {
+    return this.craftVillagesService.incrementViewCount(id);
   }
 }

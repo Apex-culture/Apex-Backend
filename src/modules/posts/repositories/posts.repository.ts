@@ -1,92 +1,196 @@
 import { Injectable } from '@nestjs/common';
-import { PostStatus } from '@prisma/client';
+import { PostStatus, VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
+
+export type PostSortMode = 'latest' | 'popular';
+
+export interface FindPublishedPostsOptions {
+  villageId?: string;
+  sort?: PostSortMode;
+  page?: number;
+  limit?: number;
+  userId?: string;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const PUBLIC_POST_INCLUDE = {
+  author: {
+    select: {
+      id: true,
+      fullName: true,
+      avatarUrl: true,
+      role: true,
+      artisanProfile: {
+        select: { verificationStatus: true },
+      },
+    },
+  },
+  village: {
+    select: { id: true, name: true, slug: true, province: true, region: true },
+  },
+  media: {
+    orderBy: { sortOrder: 'asc' as const },
+    select: {
+      id: true,
+      mediaType: true,
+      url: true,
+      caption: true,
+      sortOrder: true,
+    },
+  },
+};
+
+function publicPostInclude(userId?: string) {
+  return {
+    ...PUBLIC_POST_INCLUDE,
+    ...(userId
+      ? {
+          likes: { where: { userId }, select: { id: true } },
+          bookmarks: { where: { userId }, select: { id: true } },
+        }
+      : {}),
+  };
+}
+
+function mapPublicPost<
+  T extends {
+    likesCount: number;
+    commentsCount: number;
+    author: {
+      id: string;
+      fullName: string;
+      avatarUrl: string | null;
+      role: string;
+      artisanProfile: { verificationStatus: VerificationStatus } | null;
+    };
+    likes?: { id: string }[];
+    bookmarks?: { id: string }[];
+  },
+>(post: T) {
+  const { likes, bookmarks, ...publicPost } = post;
+  return {
+    ...publicPost,
+    author: {
+      id: post.author.id,
+      fullName: post.author.fullName,
+      avatarUrl: post.author.avatarUrl,
+      role: post.author.role,
+      isVerifiedArtisan:
+        post.author.artisanProfile?.verificationStatus ===
+        VerificationStatus.APPROVED,
+    },
+    likes_count: post.likesCount,
+    comments_count: post.commentsCount,
+    is_liked: Boolean(likes?.length),
+    is_bookmarked: Boolean(bookmarks?.length),
+  };
+}
 
 @Injectable()
 export class PostsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findPublished(userId?: string) {
-    const posts = await this.prisma.post.findMany({
+  async findPublished(options: FindPublishedPostsOptions | string = {}) {
+    const normalized =
+      typeof options === 'string' ? { userId: options } : options;
+    const page = Math.max(1, normalized.page ?? 1);
+    const limit = Math.min(50, Math.max(1, normalized.limit ?? 20));
+    const skip = (page - 1) * limit;
+
+    const items = await this.prisma.post.findMany({
       where: {
         status: PostStatus.PUBLISHED,
         deletedAt: null,
+        ...(normalized.villageId ? { villageId: normalized.villageId } : {}),
       },
-      include: {
-        author: {
-          select: { id: true, fullName: true, avatarUrl: true, role: true },
-        },
-        village: {
-          select: { id: true, name: true, slug: true, province: true },
-        },
-        media: { orderBy: { sortOrder: 'asc' } },
-        ...(userId
-          ? {
-              likes: {
-                where: { userId },
-                select: { id: true },
-              },
-              bookmarks: {
-                where: { userId },
-                select: { id: true },
-              },
-            }
-          : {}),
-      },
+      include: publicPostInclude(normalized.userId),
       orderBy: { publishedAt: 'desc' },
-      take: 20,
+      skip,
+      take: limit,
     });
 
-    return posts.map((post) => {
-      const { likes, bookmarks, ...publicPost } = post;
+    return items.map(mapPublicPost);
+  }
+
+  async findFeed(options: FindPublishedPostsOptions = {}) {
+    const page = Math.max(1, options.page ?? 1);
+    const limit = Math.min(50, Math.max(1, options.limit ?? 10));
+    const skip = (page - 1) * limit;
+    const sort: PostSortMode =
+      options.sort === 'popular' ? 'popular' : 'latest';
+
+    const where = {
+      status: PostStatus.PUBLISHED,
+      deletedAt: null,
+      ...(options.villageId ? { villageId: options.villageId } : {}),
+    };
+
+    const total = await this.prisma.post.count({ where });
+
+    if (sort === 'popular') {
+      const allMatching = await this.prisma.post.findMany({
+        where,
+        include: publicPostInclude(options.userId),
+        orderBy: [{ likesCount: 'desc' }, { publishedAt: 'desc' }],
+      });
+
+      const sorted = allMatching.sort((a, b) => {
+        const scoreDiff =
+          b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount);
+        if (scoreDiff !== 0) return scoreDiff;
+        const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+        const timeB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+        return timeB - timeA;
+      });
+
+      const items = sorted.slice(skip, skip + limit).map(mapPublicPost);
       return {
-        ...publicPost,
-        likes_count: post.likesCount,
-        comments_count: post.commentsCount,
-        is_liked: Boolean(likes?.length),
-        is_bookmarked: Boolean(bookmarks?.length),
+        items,
+        meta: {
+          page,
+          limit,
+          total,
+          hasMore: skip + items.length < total,
+        },
       };
+    }
+
+    const rawItems = await this.prisma.post.findMany({
+      where,
+      include: publicPostInclude(options.userId),
+      orderBy: { publishedAt: 'desc' },
+      skip,
+      take: limit,
     });
+
+    const items = rawItems.map(mapPublicPost);
+    return {
+      items,
+      meta: {
+        page,
+        limit,
+        total,
+        hasMore: skip + items.length < total,
+      },
+    };
   }
 
   async findPublishedById(postId: string, userId?: string) {
+    if (!UUID_REGEX.test(postId)) {
+      return null;
+    }
+
     const post = await this.prisma.post.findFirst({
       where: {
         id: postId,
         status: PostStatus.PUBLISHED,
         deletedAt: null,
       },
-      include: {
-        author: {
-          select: { id: true, fullName: true, avatarUrl: true, role: true },
-        },
-        village: {
-          select: { id: true, name: true, slug: true, province: true },
-        },
-        media: { orderBy: { sortOrder: 'asc' } },
-        ...(userId
-          ? {
-              likes: {
-                where: { userId },
-                select: { id: true },
-              },
-              bookmarks: {
-                where: { userId },
-                select: { id: true },
-              },
-            }
-          : {}),
-      },
+      include: publicPostInclude(userId),
     });
-    if (!post) return null;
 
-    const { likes, bookmarks, ...publicPost } = post;
-    return {
-      ...publicPost,
-      likes_count: post.likesCount,
-      comments_count: post.commentsCount,
-      is_liked: Boolean(likes?.length),
-      is_bookmarked: Boolean(bookmarks?.length),
-    };
+    return post ? mapPublicPost(post) : null;
   }
 }

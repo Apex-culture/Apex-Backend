@@ -18,7 +18,7 @@ flowchart LR
   Client["Client (Mobile / Web)"] --> Helmet["Helmet (Security Headers)"]
   Helmet --> CORS["CORS (Env Origins)"]
   CORS --> Throttler["ThrottlerGuard (Rate Limit)"]
-  Throttler --> AuthGuard["JwtAuthGuard (@Public / Bearer JWT)"]
+  Throttler --> AuthGuard["JwtAuthGuard (@Public / @OptionalAuth / Bearer JWT)"]
   AuthGuard --> RolesGuard["RolesGuard (@Roles RBAC)"]
   RolesGuard --> Logging["LoggingInterceptor"]
   Logging --> Pipe["ValidationPipe (DTO Validation)"]
@@ -69,10 +69,11 @@ Apex-Backend/
 │   ├── common/                               # Các thành phần hạ tầng dùng chung toàn hệ thống
 │   │   ├── decorators/
 │   │   │   ├── public.decorator.ts           # @Public() — đánh dấu API mở cho Guest không cần JWT
+│   │   │   ├── optional-auth.decorator.ts    # @OptionalAuth() — Guest hoặc Bearer JWT để cá nhân hóa response
 │   │   │   ├── roles.decorator.ts            # @Roles(...) — yêu cầu vai trò cụ thể (ADMIN/ARTISAN/MEMBER)
 │   │   │   └── current-user.decorator.ts     # @CurrentUser() — trích xuất thông tin user từ JWT payload
 │   │   ├── guards/
-│   │   │   ├── jwt-auth.guard.ts             # Kiểm tra JWT Bearer Token (bỏ qua nếu có @Public())
+│   │   │   ├── jwt-auth.guard.ts             # Kiểm tra JWT Bearer Token, hỗ trợ @Public() và @OptionalAuth()
 │   │   │   └── roles.guard.ts                # Đối chiếu user.role với @Roles(...) của endpoint
 │   │   ├── filters/
 │   │   │   └── all-exceptions.filter.ts      # Bắt mọi lỗi toàn cục, chuẩn hóa JSON Error Response
@@ -122,14 +123,14 @@ Apex-Backend/
 ## 3. Các Chức năng Nền tảng đã có
 
 ### 3.1 Hệ thống Xác thực & Phân quyền (`auth`)
-Hệ thống áp dụng cơ chế bảo mật **Fail-closed**: mặc định mọi endpoint đều yêu cầu JWT hợp lệ (`JwtAuthGuard` gắn toàn cục), chỉ những endpoint có `@Public()` mới cho phép **Guest** truy cập.
+Hệ thống áp dụng cơ chế bảo mật **Fail-closed**: mặc định mọi endpoint đều yêu cầu JWT hợp lệ (`JwtAuthGuard` gắn toàn cục). `@Public()` cho phép Guest truy cập; `@OptionalAuth()` cho phép Guest hoặc user có JWT hợp lệ để cá nhân hóa response.
 
 | Endpoint | Quyền | Tác dụng |
 | :--- | :--- | :--- |
 | `POST /api/v1/auth/register` | Public (Guest) | Đăng ký tài khoản `MEMBER`, hash mật khẩu bằng `bcryptjs`, trả về `accessToken` + `refreshToken` |
 | `POST /api/v1/auth/login` | Public (Rate limit 10/phút) | Xác thực email/mật khẩu, cấp cặp token mới |
 | `POST /api/v1/auth/refresh` | Public (Rate limit 20/phút) | **Refresh Token Rotation**: kiểm tra chữ ký + hash trong DB, thu hồi token cũ và cấp cặp mới; nếu phát hiện dùng lại token đã thu hồi sẽ thu hồi toàn bộ phiên của user |
-| `POST /api/v1/auth/logout` | Protected (Bearer JWT) | Thu hồi `refreshToken` hiện tại trong DB |
+| `POST /api/v1/auth/logout` | Protected (Bearer JWT) | Thu hồi refresh token được gửi; nếu bỏ qua token thì thu hồi tất cả phiên của user |
 | `GET /api/v1/auth/me` | Protected (Bearer JWT) | Trả về thông tin hồ sơ người dùng đang đăng nhập |
 
 ### 3.2 Kiểm tra Sức khỏe & Tài liệu API
@@ -142,13 +143,25 @@ Mỗi module đã được tạo đầy đủ `*.module.ts`, `controllers/`, `dt
 - `GET /api/v1/craft-types` (`@Public()`)
 - `GET /api/v1/craft-villages` (`@Public()`)
 - `GET /api/v1/village-experiences` (`@Public()`)
-- `GET /api/v1/posts` (`@Public()`)
+- `GET /api/v1/posts` (`@OptionalAuth()`)
 - `GET /api/v1/comments/post/:postId` (`@Public()`)
 - `GET /api/v1/interactions/saved-villages` (Protected)
 - `GET /api/v1/reports/me` (Protected)
 - `GET /api/v1/ai-trip-planner/sessions` (Protected)
 - `GET /api/v1/itineraries/me` (Protected)
 - `GET /api/v1/admin/summary` (`@Roles(UserRole.ADMIN)`)
+
+### 3.4 Bài viết, làng nghề & tương tác cộng đồng
+
+| Endpoint | Quyền | Tác dụng |
+| :--- | :--- | :--- |
+| `GET /api/v1/posts/feed` | Optional Auth | Feed bài viết đã xuất bản, phân trang theo `page`/`limit`, lọc `village_id`, sắp xếp `latest` hoặc `popular` |
+| `GET /api/v1/posts/:postId` | Optional Auth | Chi tiết bài viết đã xuất bản, gồm trạng thái like/bookmark của user nếu có JWT |
+| `POST /api/v1/posts/:postId/like` | Protected | Bật/tắt like và cập nhật số lượt thích trong cùng transaction |
+| `GET /api/v1/craft-villages/:slugOrId` | Optional Auth | Chi tiết làng nghề active, trải nghiệm và trạng thái bookmark |
+| `POST /api/v1/craft-villages/:id/view` | Public | Tăng nguyên tử lượt xem làng nghề active |
+| `POST /api/v1/bookmarks/toggle` | Protected | Bật/tắt bookmark bài viết hoặc lưu làng nghề |
+| `GET /api/v1/bookmarks` | Protected | Danh sách bookmark phân trang, lọc theo loại và tổng số bài viết/làng nghề đã lưu |
 
 ---
 
@@ -192,5 +205,5 @@ Database được thiết kế gồm **6 nhóm bảng** (17 models) sử dụng 
   }
   ```
 - **Kiểm thử tự động:**
-  - Unit Test (`npm test`): `src/modules/auth/services/auth.service.spec.ts` (test đăng ký, trùng email, đăng nhập, phát hiện dùng lại refresh token đã thu hồi).
+  - Unit Test (`npm test`): kiểm thử auth/refresh/logout, social feed và post detail, làng nghề và lượt xem, cùng like/bookmark interactions.
   - E2E Test (`npm run test:e2e`): `test/app.e2e-spec.ts` (test kết nối DB, Guest access, Protected route `401`, Validation `400`, Register, Login, `/auth/me`, Refresh rotation, Logout).
