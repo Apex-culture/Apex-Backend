@@ -5,6 +5,7 @@ import { UpdateUserDto } from '../dto/update-user.dto';
 const PROFILE_SELECT = {
   id: true,
   email: true,
+  phoneNumber: true,
   fullName: true,
   role: true,
   avatarUrl: true,
@@ -53,13 +54,48 @@ export class UsersRepository {
     });
   }
 
-  updateProfile(userId: string, dto: UpdateUserDto) {
+  findByIdWithAuth(userId: string) {
+    return this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: {
+        id: true,
+        email: true,
+        passwordHash: true,
+      },
+    });
+  }
+
+  findByEmailExcludingUser(email: string, excludeUserId: string) {
+    return this.prisma.user.findFirst({
+      where: {
+        email,
+        id: { not: excludeUserId },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+  }
+
+  updateProfile(
+    userId: string,
+    data: Pick<
+      UpdateUserDto,
+      'fullName' | 'email' | 'phoneNumber' | 'avatarUrl' | 'bio'
+    > & { passwordHash?: string },
+  ) {
     return this.prisma.user.update({
       where: { id: userId },
       data: {
-        ...(dto.fullName !== undefined ? { fullName: dto.fullName } : {}),
-        ...(dto.avatarUrl !== undefined ? { avatarUrl: dto.avatarUrl } : {}),
-        ...(dto.bio !== undefined ? { bio: dto.bio } : {}),
+        ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
+        ...(data.email !== undefined ? { email: data.email } : {}),
+        ...(data.phoneNumber !== undefined
+          ? { phoneNumber: data.phoneNumber }
+          : {}),
+        ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+        ...(data.bio !== undefined ? { bio: data.bio } : {}),
+        ...(data.passwordHash !== undefined
+          ? { passwordHash: data.passwordHash }
+          : {}),
       },
       select: PROFILE_SELECT,
     });

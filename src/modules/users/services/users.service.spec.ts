@@ -1,5 +1,10 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { UserRole, VerificationStatus } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 import { UsersRepository } from '../repositories/users.repository';
 import { UsersService } from './users.service';
 
@@ -10,6 +15,7 @@ describe('UsersService', () => {
   const baseUser = {
     id: 'usr-01',
     email: 'anh@apex.vn',
+    phoneNumber: '0901234567',
     fullName: 'Nguyễn Ngọc Anh',
     role: UserRole.MEMBER,
     avatarUrl: null,
@@ -23,6 +29,8 @@ describe('UsersService', () => {
     mockRepo = {
       findAll: jest.fn(),
       findProfileById: jest.fn(),
+      findByIdWithAuth: jest.fn(),
+      findByEmailExcludingUser: jest.fn(),
       updateProfile: jest.fn(),
       findMyPosts: jest.fn(),
       findMySaved: jest.fn(),
@@ -101,5 +109,51 @@ describe('UsersService', () => {
     expect(updated.fullName).toBe('Ngọc AnhUpdated');
     expect(updated.bio).toBe('Khám phá làng nghề Việt');
     expect(updated.avatarUrl).toBe('https://example.com/a.jpg');
+  });
+
+  it('should throw ConflictException when changing email to an already used email', async () => {
+    mockRepo.findProfileById.mockResolvedValue(baseUser);
+    mockRepo.findByEmailExcludingUser.mockResolvedValue({ id: 'usr-02' });
+
+    await expect(
+      usersService.updateMyProfile('usr-01', { email: 'taken@apex.vn' }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('should throw BadRequestException when newPassword is provided without currentPassword', async () => {
+    mockRepo.findProfileById.mockResolvedValue(baseUser);
+
+    await expect(
+      usersService.updateMyProfile('usr-01', { newPassword: 'NewPassword123' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('should hash and update password when currentPassword matches', async () => {
+    const oldHash = await bcrypt.hash('OldPassword123', 4);
+    mockRepo.findProfileById.mockResolvedValue(baseUser);
+    mockRepo.findByIdWithAuth.mockResolvedValue({
+      id: 'usr-01',
+      email: 'anh@apex.vn',
+      passwordHash: oldHash,
+    });
+    mockRepo.updateProfile.mockResolvedValue({
+      ...baseUser,
+      email: 'anh.new@apex.vn',
+    });
+
+    const updated = await usersService.updateMyProfile('usr-01', {
+      email: 'anh.new@apex.vn',
+      currentPassword: 'OldPassword123',
+      newPassword: 'NewPassword123',
+    });
+
+    expect(updated.email).toBe('anh.new@apex.vn');
+    expect(mockRepo.updateProfile).toHaveBeenCalledWith(
+      'usr-01',
+      expect.objectContaining({
+        email: 'anh.new@apex.vn',
+        passwordHash: expect.any(String),
+      }),
+    );
   });
 });

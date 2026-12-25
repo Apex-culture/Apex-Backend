@@ -169,7 +169,7 @@ export class AuthService {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
-      phoneNumber: user.phoneNumber,
+      phoneNumber: user.phoneNumber ?? null,
       role: user.role,
       avatarUrl: user.avatarUrl,
       bio: user.bio,
