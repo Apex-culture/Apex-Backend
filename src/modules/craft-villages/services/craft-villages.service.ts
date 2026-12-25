@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CraftVillagesRepository } from '../repositories/craft-villages.repository';
 
 @Injectable()
@@ -9,5 +9,29 @@ export class CraftVillagesService {
 
   findAll() {
     return this.craftVillagesRepository.findAll();
+  }
+
+  async findOneActive(slugOrId: string) {
+    const village =
+      await this.craftVillagesRepository.findActiveBySlugOrId(slugOrId);
+
+    if (!village) {
+      throw new NotFoundException('Không tìm thấy làng nghề');
+    }
+
+    return village;
+  }
+
+  async incrementViewCount(id: string) {
+    const updated = await this.craftVillagesRepository.incrementViewCount(id);
+
+    if (!updated) {
+      throw new NotFoundException('Không tìm thấy làng nghề');
+    }
+
+    return {
+      villageId: updated.id,
+      viewCount: updated.viewCount,
+    };
   }
 }
