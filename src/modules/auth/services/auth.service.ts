@@ -49,11 +49,15 @@ export class AuthService {
       }
     }
 
+    const craftName =
+      dto.craftVillageType?.trim() || dto.artisanTitle?.trim() || 'Nghệ nhân';
+
     const user = await this.authRepository.createUser({
       email: normalizedEmail,
       passwordHash,
       fullName: dto.fullName.trim(),
       phoneNumber: dto.phoneNumber?.trim() || null,
+      bio: isArtisanRequest ? dto.artisanTitle?.trim() || null : null,
       // New artisan applicants receive immediate MEMBER permissions
       // and are upgraded to ARTISAN once an Admin approves their profile.
       role: UserRole.MEMBER,
@@ -61,7 +65,7 @@ export class AuthService {
         ? {
             artisanProfile: {
               create: {
-                craftName: dto.artisanTitle?.trim() || 'Nghệ nhân',
+                craftName,
                 craftVillageId,
                 craftTypeId,
                 workshopAddress: dto.workshopAddress?.trim() || null,
