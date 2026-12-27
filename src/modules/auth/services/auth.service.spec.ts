@@ -21,6 +21,7 @@ describe('AuthService', () => {
     fullName: 'Test User',
     role: UserRole.MEMBER,
     avatarUrl: null,
+    coverUrl: null,
     bio: null,
     isActive: true,
     createdAt: new Date(),
@@ -180,7 +181,9 @@ describe('AuthService', () => {
       password: 'Password123!',
     });
 
-    expect(authRepository.findUserByEmail).toHaveBeenCalledWith('test@apex.local');
+    expect(authRepository.findUserByEmail).toHaveBeenCalledWith(
+      'test@apex.local',
+    );
     expect(result.accessToken).toBe('access-token');
     expect(result.refreshToken).toBe('refresh-token');
     expect(result.user.role).toBe(UserRole.ADMIN);

@@ -51,6 +51,7 @@ export class UsersService {
       fullName: user.fullName,
       role: user.role,
       avatarUrl: user.avatarUrl,
+      coverUrl: user.coverUrl,
       bio: user.bio,
       isActive: user.isActive,
       isVerifiedArtisan,
@@ -113,6 +114,7 @@ export class UsersService {
       email: dto.email,
       phoneNumber: dto.phoneNumber,
       avatarUrl: dto.avatarUrl,
+      coverUrl: dto.coverUrl,
       bio: dto.bio,
       passwordHash,
     });

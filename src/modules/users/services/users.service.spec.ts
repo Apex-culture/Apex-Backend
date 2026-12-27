@@ -19,6 +19,7 @@ describe('UsersService', () => {
     fullName: 'Nguyễn Ngọc Anh',
     role: UserRole.MEMBER,
     avatarUrl: null,
+    coverUrl: null,
     bio: 'Yêu thích gốm truyền thống',
     isActive: true,
     createdAt: new Date('2026-12-01T00:00:00.000Z'),

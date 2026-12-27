@@ -9,6 +9,7 @@ const PROFILE_SELECT = {
   fullName: true,
   role: true,
   avatarUrl: true,
+  coverUrl: true,
   bio: true,
   isActive: true,
   createdAt: true,
@@ -80,7 +81,7 @@ export class UsersRepository {
     userId: string,
     data: Pick<
       UpdateUserDto,
-      'fullName' | 'email' | 'phoneNumber' | 'avatarUrl' | 'bio'
+      'fullName' | 'email' | 'phoneNumber' | 'avatarUrl' | 'coverUrl' | 'bio'
     > & { passwordHash?: string },
   ) {
     return this.prisma.user.update({
@@ -92,6 +93,7 @@ export class UsersRepository {
           ? { phoneNumber: data.phoneNumber }
           : {}),
         ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+        ...(data.coverUrl !== undefined ? { coverUrl: data.coverUrl } : {}),
         ...(data.bio !== undefined ? { bio: data.bio } : {}),
         ...(data.passwordHash !== undefined
           ? { passwordHash: data.passwordHash }
