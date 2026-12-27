@@ -13,17 +13,14 @@ import {
 export class PostsService {
   constructor(private readonly postsRepository: PostsRepository) {}
 
-  findPublished(options?: FindPublishedPostsOptions) {
+  findPublished(options: FindPublishedPostsOptions | string = {}) {
     return this.postsRepository.findPublished(options);
   }
 
-  findFeed(options?: {
-    villageId?: string;
-    sort?: string;
-    page?: number;
-    limit?: number;
-  }) {
-    const rawSort = options?.sort?.trim().toLowerCase() || 'latest';
+  findFeed(
+    options: Omit<FindPublishedPostsOptions, 'sort'> & { sort?: string } = {},
+  ) {
+    const rawSort = options.sort?.trim().toLowerCase() || 'latest';
     if (rawSort !== 'latest' && rawSort !== 'popular') {
       throw new BadRequestException(
         'Tham số sort chỉ chấp nhận latest hoặc popular',
@@ -31,15 +28,16 @@ export class PostsService {
     }
 
     return this.postsRepository.findFeed({
-      villageId: options?.villageId,
+      villageId: options.villageId,
       sort: rawSort as PostSortMode,
-      page: options?.page,
-      limit: options?.limit,
+      page: options.page,
+      limit: options.limit,
+      userId: options.userId,
     });
   }
 
-  async findPublishedById(postId: string) {
-    const post = await this.postsRepository.findPublishedById(postId);
+  async findPublishedById(postId: string, userId?: string) {
+    const post = await this.postsRepository.findPublishedById(postId, userId);
 
     if (!post) {
       throw new NotFoundException('Không tìm thấy bài viết');

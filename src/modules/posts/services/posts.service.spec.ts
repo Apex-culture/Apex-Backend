@@ -153,9 +153,14 @@ describe('PostsService & PostsRepository', () => {
   });
 
   it('returns published post detail by UUID', async () => {
-    prisma.post.findFirst.mockResolvedValue(makeRawPost());
+    prisma.post.findFirst.mockResolvedValue(
+      makeRawPost({
+        likes: [{ id: 'like-1' }],
+        bookmarks: [{ id: 'bookmark-1' }],
+      }),
+    );
 
-    const post = await service.findPublishedById(POST_ID_1);
+    const post = await service.findPublishedById(POST_ID_1, 'user-1');
 
     expect(prisma.post.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -164,10 +169,22 @@ describe('PostsService & PostsRepository', () => {
           status: PostStatus.PUBLISHED,
           deletedAt: null,
         },
+        include: expect.objectContaining({
+          likes: { where: { userId: 'user-1' }, select: { id: true } },
+          bookmarks: { where: { userId: 'user-1' }, select: { id: true } },
+        }),
       }),
     );
     expect(post.id).toBe(POST_ID_1);
     expect(post.author.isVerifiedArtisan).toBe(true);
+    expect(post).toMatchObject({
+      likes_count: 12,
+      comments_count: 3,
+      is_liked: true,
+      is_bookmarked: true,
+    });
+    expect(post).not.toHaveProperty('likes');
+    expect(post).not.toHaveProperty('bookmarks');
   });
 
   it('throws NotFoundException for missing, private, or non-UUID post id', async () => {
