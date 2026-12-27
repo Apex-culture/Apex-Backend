@@ -33,6 +33,11 @@ async function main() {
       slug: 'dan-lat',
       description: 'Nghề đan mây tre lá thủ công',
     },
+    {
+      name: 'Đá mỹ nghệ',
+      slug: 'da-my-nghe',
+      description: 'Nghề điêu khắc đá mỹ nghệ truyền thống',
+    },
   ];
 
   const craftTypes: Record<string, string> = {};
@@ -64,6 +69,10 @@ async function main() {
       openingHours: '08:00 - 17:30',
       estimatedCost: 150000,
       visitDurationMinutes: 180,
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80',
+      coverImageUrl:
+        'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1200&q=80',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -84,6 +93,10 @@ async function main() {
       openingHours: '08:00 - 18:00',
       estimatedCost: 100000,
       visitDurationMinutes: 120,
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1000&q=80',
+      coverImageUrl:
+        'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1200&q=80',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -104,6 +117,10 @@ async function main() {
       openingHours: '08:00 - 17:00',
       estimatedCost: 120000,
       visitDurationMinutes: 150,
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1000&q=80',
+      coverImageUrl:
+        'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=80',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -124,6 +141,110 @@ async function main() {
       openingHours: '07:30 - 17:00',
       estimatedCost: 80000,
       visitDurationMinutes: 120,
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1000&q=80',
+      coverImageUrl:
+        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1200&q=80',
+      isVerified: true,
+      status: VillageStatus.ACTIVE,
+    },
+    {
+      craftTypeId: craftTypes['gom-su'],
+      name: 'Làng gốm Thanh Hà',
+      slug: 'lang-gom-thanh-ha',
+      shortDescription:
+        'Làng gốm đất nung hơn 500 năm bên bờ sông Thu Bồn, Hội An.',
+      description:
+        'Làng gốm Thanh Hà nổi tiếng với kỹ thuật chuốt gốm bàn xoay thủ công bằng chân và nung củi truyền thống.',
+      history:
+        'Hình thành từ thế kỷ XVI khi các bậc tiền hiền vùng Thanh Hóa, Nghệ An di cư vào lập ấp bên sông Thu Bồn.',
+      address: 'Phường Thanh Hà, Thành phố Hội An',
+      province: 'Quảng Nam',
+      region: Region.CENTRAL,
+      latitude: 15.8775,
+      longitude: 108.3056,
+      openingHours: '08:00 - 17:30',
+      estimatedCost: 70000,
+      visitDurationMinutes: 120,
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=1000&q=80',
+      coverImageUrl:
+        'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=1200&q=80',
+      isVerified: true,
+      status: VillageStatus.ACTIVE,
+    },
+    {
+      craftTypeId: craftTypes['da-my-nghe'],
+      name: 'Làng đá mỹ nghệ Non Nước',
+      slug: 'lang-da-non-nuoc',
+      shortDescription:
+        'Làng nghề điêu khắc đá cẩm thạch hơn 300 năm dưới chân Ngũ Hành Sơn.',
+      description:
+        'Nghề điêu khắc đá Non Nước kết tinh nghệ thuật chạm trổ tinh xảo của các nghệ nhân miền Trung.',
+      history:
+        'Khởi nguồn từ cuối thế kỷ XVII dưới chân dãy Ngũ Hành Sơn và được công nhận Di sản văn hóa phi vật thể quốc gia.',
+      address: 'Phường Hòa Hải, Quận Ngũ Hành Sơn',
+      province: 'Đà Nẵng',
+      region: Region.CENTRAL,
+      latitude: 16.0031,
+      longitude: 108.2634,
+      openingHours: '08:00 - 18:00',
+      estimatedCost: 90000,
+      visitDurationMinutes: 120,
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1000&q=80',
+      coverImageUrl:
+        'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=80',
+      isVerified: true,
+      status: VillageStatus.ACTIVE,
+    },
+    {
+      craftTypeId: craftTypes['dan-lat'],
+      name: 'Làng chiếu Cẩm Nê',
+      slug: 'lang-chieu-cam-ne',
+      shortDescription:
+        'Làng nghề dệt chiếu hoa truyền thống bên sông Cầu Đỏ, Đà Nẵng.',
+      description:
+        'Chiếu Cẩm Nê nổi tiếng với sợi cói mảnh, bền chắc và hoa văn chữ Thọ, chữ Hỷ dệt thủ công.',
+      history:
+        'Tồn tại từ thế kỷ XV bên bờ sông Cầu Đỏ, từng được triều đình nhà Nguyễn ban sắc phong.',
+      address: 'Xã Hòa Tiến, Huyện Hòa Vang',
+      province: 'Đà Nẵng',
+      region: Region.CENTRAL,
+      latitude: 15.984,
+      longitude: 108.191,
+      openingHours: '07:30 - 17:00',
+      estimatedCost: 60000,
+      visitDurationMinutes: 90,
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1000&q=80',
+      coverImageUrl:
+        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1200&q=80',
+      isVerified: true,
+      status: VillageStatus.ACTIVE,
+    },
+    {
+      craftTypeId: craftTypes['tranh-dan-gian'],
+      name: 'Làng tranh dân gian Đông Hồ',
+      slug: 'lang-tranh-dong-ho',
+      shortDescription:
+        'Cái nôi của tranh khắc gỗ dân gian trên giấy điệp Kinh Bắc.',
+      description:
+        'Tranh Đông Hồ sử dụng màu sắc hoàn toàn từ tự nhiên như vỏ sò điệp, hoa hòe, lá chàm và than tre.',
+      history:
+        'Hình thành từ thế kỷ XVI bên bờ sông Đuống, phản ánh ước vọng bình dị và triết lý sống của người Việt.',
+      address: 'Phường Song Hồ, Thị xã Thuận Thành',
+      province: 'Bắc Ninh',
+      region: Region.NORTH,
+      latitude: 21.0734,
+      longitude: 106.0912,
+      openingHours: '08:00 - 17:30',
+      estimatedCost: 100000,
+      visitDurationMinutes: 120,
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1000&q=80',
+      coverImageUrl:
+        'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1200&q=80',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -132,7 +253,12 @@ async function main() {
   for (const village of villagesData) {
     const createdVillage = await prisma.craftVillage.upsert({
       where: { slug: village.slug },
-      update: { name: village.name, status: village.status },
+      update: {
+        name: village.name,
+        status: village.status,
+        thumbnailUrl: village.thumbnailUrl,
+        coverImageUrl: village.coverImageUrl,
+      },
       create: village,
     });
 
