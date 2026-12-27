@@ -1,5 +1,15 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { PostStatus, VerificationStatus } from '@prisma/client';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  MediaType,
+  PostStatus,
+  Region,
+  UserRole,
+  VerificationStatus,
+} from '@prisma/client';
 import { PostsService } from './posts.service';
 import { PostsRepository } from '../repositories/posts.repository';
 import { PrismaService } from '../../../database/prisma.service';
@@ -7,21 +17,23 @@ import { PrismaService } from '../../../database/prisma.service';
 const VILLAGE_ID = '11111111-1111-4111-8111-111111111111';
 const POST_ID_1 = '22222222-2222-4222-8222-222222222221';
 const POST_ID_2 = '22222222-2222-4222-8222-222222222222';
+const AUTHOR_ID = '33333333-3333-4333-8333-333333333331';
 
 function makeRawPost(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     id: POST_ID_1,
     title: 'Một buổi sáng chuốt gốm',
-    content: 'Nội dung chi tiết trải nghiệm.',
+    content: 'Nội dung chi tiết trải nghiệm làm gốm truyền thống.',
+    status: PostStatus.PUBLISHED,
     likesCount: 12,
     commentsCount: 3,
     sharesCount: 2,
     publishedAt: new Date('2026-12-20T08:00:00.000Z'),
     author: {
-      id: 'user-1',
+      id: AUTHOR_ID,
       fullName: 'Trần Văn Bảy',
       avatarUrl: 'https://example.com/avatar.jpg',
-      role: 'ARTISAN',
+      role: UserRole.ARTISAN,
       artisanProfile: { verificationStatus: VerificationStatus.APPROVED },
     },
     village: {
@@ -29,9 +41,10 @@ function makeRawPost(overrides: Partial<Record<string, unknown>> = {}) {
       name: 'Làng gốm Thanh Hà',
       slug: 'lang-gom-thanh-ha',
       province: 'Quảng Nam',
-      region: 'CENTRAL',
+      region: Region.CENTRAL,
     },
     media: [],
+    evidences: [],
     ...overrides,
   };
 }
@@ -39,21 +52,41 @@ function makeRawPost(overrides: Partial<Record<string, unknown>> = {}) {
 describe('PostsService & PostsRepository', () => {
   let service: PostsService;
   let repository: PostsRepository;
+  let txPostCreate: jest.Mock;
   let prisma: {
     post: {
       findMany: jest.Mock;
       findFirst: jest.Mock;
       count: jest.Mock;
+      create: jest.Mock;
     };
+    user: {
+      findFirst: jest.Mock;
+    };
+    craftVillage: {
+      findFirst: jest.Mock;
+    };
+    $transaction: jest.Mock;
   };
 
   beforeEach(() => {
+    txPostCreate = jest.fn();
     prisma = {
       post: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
         count: jest.fn(),
+        create: jest.fn(),
       },
+      user: {
+        findFirst: jest.fn(),
+      },
+      craftVillage: {
+        findFirst: jest.fn(),
+      },
+      $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({ post: { create: txPostCreate } }),
+      ),
     };
     repository = new PostsRepository(prisma as unknown as PrismaService);
     service = new PostsService(repository);
@@ -96,7 +129,7 @@ describe('PostsService & PostsRepository', () => {
     );
 
     expect(result[0].author).toEqual({
-      id: 'user-1',
+      id: AUTHOR_ID,
       fullName: 'Trần Văn Bảy',
       avatarUrl: 'https://example.com/avatar.jpg',
       role: 'ARTISAN',
@@ -152,10 +185,15 @@ describe('PostsService & PostsRepository', () => {
     );
   });
 
-  it('returns published post detail by UUID', async () => {
-    prisma.post.findFirst.mockResolvedValue(makeRawPost());
+  it('returns published post detail by UUID with personalized flags', async () => {
+    prisma.post.findFirst.mockResolvedValue(
+      makeRawPost({
+        likes: [{ id: 'like-1' }],
+        bookmarks: [{ id: 'bookmark-1' }],
+      }),
+    );
 
-    const post = await service.findPublishedById(POST_ID_1);
+    const post = await service.findPublishedById(POST_ID_1, 'user-1');
 
     expect(prisma.post.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -164,10 +202,22 @@ describe('PostsService & PostsRepository', () => {
           status: PostStatus.PUBLISHED,
           deletedAt: null,
         },
+        include: expect.objectContaining({
+          likes: { where: { userId: 'user-1' }, select: { id: true } },
+          bookmarks: { where: { userId: 'user-1' }, select: { id: true } },
+        }),
       }),
     );
     expect(post.id).toBe(POST_ID_1);
     expect(post.author.isVerifiedArtisan).toBe(true);
+    expect(post).toMatchObject({
+      likes_count: 12,
+      comments_count: 3,
+      is_liked: true,
+      is_bookmarked: true,
+    });
+    expect(post).not.toHaveProperty('likes');
+    expect(post).not.toHaveProperty('bookmarks');
   });
 
   it('throws NotFoundException for missing, private, or non-UUID post id', async () => {
@@ -179,5 +229,184 @@ describe('PostsService & PostsRepository', () => {
     await expect(service.findPublishedById('not-a-uuid')).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  describe('createPost (AV-16)', () => {
+    it('allows verified Artisan to create a PUBLISHED post with existing village, media, and evidence', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        id: AUTHOR_ID,
+        role: UserRole.ARTISAN,
+        isActive: true,
+        artisanProfile: { verificationStatus: VerificationStatus.APPROVED },
+      });
+      prisma.craftVillage.findFirst.mockResolvedValue({
+        id: VILLAGE_ID,
+        name: 'Làng gốm Thanh Hà',
+        slug: 'lang-gom-thanh-ha',
+      });
+      txPostCreate.mockResolvedValue(
+        makeRawPost({
+          media: [
+            {
+              id: 'm1',
+              mediaType: MediaType.IMAGE,
+              url: '/uploads/abc.jpg',
+              caption: 'Lò gốm',
+              sortOrder: 0,
+            },
+          ],
+          evidences: [
+            {
+              id: 'e1',
+              title: 'Phỏng vấn nghệ nhân Trần Văn Bảy',
+              sourceUrl: 'https://hoianheritage.net/thanh-ha',
+              imageUrl: '/uploads/proof.jpg',
+              artisanInterviewed: 'Trần Văn Bảy',
+              description: 'Chụp tại xưởng',
+              createdAt: new Date(),
+            },
+          ],
+        }),
+      );
+
+      const created = await service.createPost(AUTHOR_ID, {
+        status: PostStatus.PUBLISHED,
+        villageId: VILLAGE_ID,
+        title: 'Một buổi sáng chuốt gốm tại Thanh Hà',
+        content:
+          'Trải nghiệm thực tế chuốt gốm và nghe nghệ nhân chia sẻ quy trình nung truyền thống.',
+        media: [
+          {
+            mediaType: MediaType.IMAGE,
+            url: '/uploads/abc.jpg',
+            caption: 'Lò gốm',
+            sortOrder: 0,
+          },
+        ],
+        evidences: [
+          {
+            title: 'Phỏng vấn nghệ nhân Trần Văn Bảy',
+            sourceUrl: 'https://hoianheritage.net/thanh-ha',
+            imageUrl: '/uploads/proof.jpg',
+            artisanInterviewed: 'Trần Văn Bảy',
+            description: 'Chụp tại xưởng',
+          },
+        ],
+      });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(created.priorityModeration).toBe(true);
+      expect(created.evidences).toHaveLength(1);
+    });
+
+    it('allows Member to propose a new craft village with region and saves PRIVATE draft', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        id: AUTHOR_ID,
+        role: UserRole.MEMBER,
+        isActive: true,
+        artisanProfile: null,
+      });
+      txPostCreate.mockResolvedValue(
+        makeRawPost({
+          status: PostStatus.PRIVATE,
+          publishedAt: null,
+          village: null,
+          author: {
+            id: AUTHOR_ID,
+            fullName: 'Nguyễn Minh Anh',
+            avatarUrl: null,
+            role: UserRole.MEMBER,
+            artisanProfile: null,
+          },
+        }),
+      );
+
+      const created = await service.createPost(AUTHOR_ID, {
+        status: PostStatus.PRIVATE,
+        proposedVillageName: 'Làng đan lát Tăng Tiến',
+        proposedVillageProvince: 'Bắc Giang',
+        proposedVillageRegion: Region.NORTH,
+        title: 'Bản nháp Tăng Tiến',
+      });
+
+      expect(created.priorityModeration).toBe(false);
+    });
+
+    it('rejects locked or missing author with ForbiddenException', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        id: AUTHOR_ID,
+        role: UserRole.MEMBER,
+        isActive: false,
+        artisanProfile: null,
+      });
+
+      await expect(
+        service.createPost(AUTHOR_ID, {
+          title: 'Tiêu đề hợp lệ',
+          content: 'Nội dung đủ dài để kiểm tra đăng bài viết mới.',
+          villageId: VILLAGE_ID,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('rejects unsafe javascript: URLs in evidence', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        id: AUTHOR_ID,
+        role: UserRole.MEMBER,
+        isActive: true,
+        artisanProfile: null,
+      });
+      prisma.craftVillage.findFirst.mockResolvedValue({
+        id: VILLAGE_ID,
+        name: 'Làng gốm Thanh Hà',
+        slug: 'lang-gom-thanh-ha',
+      });
+
+      await expect(
+        service.createPost(AUTHOR_ID, {
+          status: PostStatus.PUBLISHED,
+          villageId: VILLAGE_ID,
+          title: 'Tiêu đề hợp lệ',
+          content: 'Nội dung đủ dài để kiểm tra đăng bài viết mới.',
+          evidences: [
+            {
+              title: 'Nguồn lỗi XSS',
+              sourceUrl: 'javascript:alert(1)',
+            },
+          ],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('validates uploaded media MIME types and size limits', () => {
+      const valid = service.processUploadedMedia(
+        {
+          filename: 'abc-123.jpg',
+          mimetype: 'image/jpeg',
+          size: 1024 * 1024,
+          path: 'uploads/abc-123.jpg',
+        },
+        'http://localhost:3000',
+      );
+      expect(valid).toEqual({
+        url: 'http://localhost:3000/uploads/abc-123.jpg',
+        relativeUrl: '/uploads/abc-123.jpg',
+        mediaType: MediaType.IMAGE,
+        mimeType: 'image/jpeg',
+        size: 1024 * 1024,
+      });
+
+      expect(() =>
+        service.processUploadedMedia(
+          {
+            filename: 'bad.exe',
+            mimetype: 'application/x-msdownload',
+            size: 100,
+            path: 'uploads/nonexistent-bad.exe',
+          },
+          'http://localhost:3000',
+        ),
+      ).toThrow(BadRequestException);
+    });
   });
 });

@@ -61,10 +61,9 @@ export class CraftVillagesRepository {
     });
   }
 
-  findActiveBySlugOrId(slugOrId: string) {
+  async findActiveBySlugOrId(slugOrId: string, userId?: string) {
     const isUuid = UUID_REGEX.test(slugOrId);
-
-    return this.prisma.craftVillage.findFirst({
+    const village = await this.prisma.craftVillage.findFirst({
       where: {
         ...(isUuid ? { id: slugOrId } : { slug: slugOrId }),
         status: VillageStatus.ACTIVE,
@@ -86,8 +85,24 @@ export class CraftVillagesRepository {
             imageUrl: true,
           },
         },
+        ...(userId
+          ? {
+              savedByUsers: {
+                where: { userId },
+                select: { id: true },
+              },
+            }
+          : {}),
       },
     });
+
+    if (!village) return null;
+
+    const { savedByUsers, ...publicVillage } = village;
+    return {
+      ...publicVillage,
+      is_bookmarked: Boolean(savedByUsers?.length),
+    };
   }
 
   async incrementViewCount(id: string) {

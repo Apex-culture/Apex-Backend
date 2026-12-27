@@ -17,6 +17,9 @@ npm-debug.log*
 # Coverage & Test artifacts
 coverage/
 
+# Local uploaded media
+uploads/
+
 # OS & Editor
 .DS_Store
 Thumbs.db
