@@ -1,7 +1,53 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
+import type { Request } from 'express';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { diskStorage } from 'multer';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
-import { PostsService } from '../services/posts.service';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { CreatePostDto } from '../dto/create-post.dto';
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  ALLOWED_VIDEO_MIME_TYPES,
+  MAX_VIDEO_SIZE_BYTES,
+  PostsService,
+  type UploadedMediaFile,
+} from '../services/posts.service';
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'video/mp4': '.mp4',
+  'video/quicktime': '.mov',
+  'video/webm': '.webm',
+};
+
+const UPLOADS_DIR = join(process.cwd(), 'uploads');
+mkdirSync(UPLOADS_DIR, { recursive: true });
 
 @ApiTags('Posts')
 @Controller('posts')
@@ -57,6 +103,76 @@ export class PostsController {
       page: Number.isFinite(parsedPage) ? parsedPage : undefined,
       limit: Number.isFinite(parsedLimit) ? parsedLimit : undefined,
     });
+  }
+
+  @Post('media')
+  @ApiBearerAuth()
+  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @ApiOperation({
+    summary:
+      'Upload an image (JPG/PNG/WEBP, max 10MB) or video (MP4/MOV/WEBM, max 50MB) for a post or evidence',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+      },
+      required: ['file'],
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          mkdirSync(UPLOADS_DIR, { recursive: true });
+          cb(null, UPLOADS_DIR);
+        },
+        filename: (_req, file, cb) => {
+          const ext = MIME_TO_EXT[file.mimetype] ?? '';
+          cb(null, `${randomUUID()}${ext}`);
+        },
+      }),
+      limits: {
+        fileSize: MAX_VIDEO_SIZE_BYTES,
+      },
+      fileFilter: (_req, file, cb) => {
+        const allowed =
+          ALLOWED_IMAGE_MIME_TYPES.has(file.mimetype) ||
+          ALLOWED_VIDEO_MIME_TYPES.has(file.mimetype);
+        if (!allowed) {
+          cb(
+            new BadRequestException(
+              'Định dạng tệp không được hỗ trợ. Chỉ chấp nhận JPG, PNG, WEBP hoặc MP4, MOV, WEBM',
+            ),
+            false,
+          );
+          return;
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  uploadMedia(
+    @UploadedFile() file: UploadedMediaFile | undefined,
+    @Req() req: Request,
+  ) {
+    const protocol = req.protocol || 'http';
+    const host = req.get('host') || 'localhost:3000';
+    const baseUrl = `${protocol}://${host}`;
+    return this.postsService.processUploadedMedia(file, baseUrl);
+  }
+
+  @Post()
+  @ApiBearerAuth()
+  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @ApiOperation({
+    summary:
+      'Create a new community post (PUBLISHED or PRIVATE) with media and evidence sources',
+  })
+  createPost(@CurrentUser('sub') userId: string, @Body() dto: CreatePostDto) {
+    return this.postsService.createPost(userId, dto);
   }
 
   @Public()

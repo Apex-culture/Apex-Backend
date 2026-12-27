@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { PostStatus, VerificationStatus } from '@prisma/client';
+import {
+  MediaType,
+  PostStatus,
+  Region,
+  VerificationStatus,
+  VillageStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 
 export type PostSortMode = 'latest' | 'popular';
@@ -9,6 +15,31 @@ export interface FindPublishedPostsOptions {
   sort?: PostSortMode;
   page?: number;
   limit?: number;
+}
+
+export interface CreatePostPersistenceInput {
+  authorId: string;
+  status: PostStatus;
+  title: string;
+  content: string;
+  villageId: string | null;
+  proposedVillageName: string | null;
+  proposedVillageProvince: string | null;
+  proposedVillageRegion: Region | null;
+  publishedAt: Date | null;
+  media: Array<{
+    mediaType: MediaType;
+    url: string;
+    caption: string | null;
+    sortOrder: number;
+  }>;
+  evidences: Array<{
+    title: string;
+    sourceUrl: string | null;
+    imageUrl: string | null;
+    artisanInterviewed: string | null;
+    description: string | null;
+  }>;
 }
 
 const UUID_REGEX =
@@ -41,6 +72,22 @@ const PUBLIC_POST_INCLUDE = {
   },
 };
 
+const CREATED_POST_INCLUDE = {
+  ...PUBLIC_POST_INCLUDE,
+  evidences: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      title: true,
+      sourceUrl: true,
+      imageUrl: true,
+      artisanInterviewed: true,
+      description: true,
+      createdAt: true,
+    },
+  },
+};
+
 function mapPublicPost<
   T extends {
     author: {
@@ -52,6 +99,10 @@ function mapPublicPost<
     };
   },
 >(post: T) {
+  const isVerifiedArtisan =
+    post.author.artisanProfile?.verificationStatus ===
+    VerificationStatus.APPROVED;
+
   return {
     ...post,
     author: {
@@ -59,9 +110,7 @@ function mapPublicPost<
       fullName: post.author.fullName,
       avatarUrl: post.author.avatarUrl,
       role: post.author.role,
-      isVerifiedArtisan:
-        post.author.artisanProfile?.verificationStatus ===
-        VerificationStatus.APPROVED,
+      isVerifiedArtisan,
     },
   };
 }
@@ -69,6 +118,75 @@ function mapPublicPost<
 @Injectable()
 export class PostsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  findAuthorForCreate(userId: string) {
+    return this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: {
+        id: true,
+        role: true,
+        isActive: true,
+        artisanProfile: {
+          select: { verificationStatus: true },
+        },
+      },
+    });
+  }
+
+  findActiveVillageById(villageId: string) {
+    if (!UUID_REGEX.test(villageId)) {
+      return Promise.resolve(null);
+    }
+
+    return this.prisma.craftVillage.findFirst({
+      where: {
+        id: villageId,
+        status: VillageStatus.ACTIVE,
+        deletedAt: null,
+      },
+      select: { id: true, name: true, slug: true },
+    });
+  }
+
+  async createPostWithRelations(input: CreatePostPersistenceInput) {
+    const created = await this.prisma.$transaction(async (tx) => {
+      return tx.post.create({
+        data: {
+          authorId: input.authorId,
+          status: input.status,
+          title: input.title,
+          content: input.content,
+          villageId: input.villageId,
+          proposedVillageName: input.proposedVillageName,
+          proposedVillageProvince: input.proposedVillageProvince,
+          proposedVillageRegion: input.proposedVillageRegion,
+          isVerified: false,
+          publishedAt: input.publishedAt,
+          ...(input.media.length > 0
+            ? {
+                media: {
+                  create: input.media,
+                },
+              }
+            : {}),
+          ...(input.evidences.length > 0
+            ? {
+                evidences: {
+                  create: input.evidences,
+                },
+              }
+            : {}),
+        },
+        include: CREATED_POST_INCLUDE,
+      });
+    });
+
+    const mapped = mapPublicPost(created);
+    return {
+      ...mapped,
+      priorityModeration: mapped.author.isVerifiedArtisan,
+    };
+  }
 
   async findPublished(options: FindPublishedPostsOptions = {}) {
     const page = Math.max(1, options.page ?? 1);
