@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { PostStatus, VerificationStatus } from '@prisma/client';
+import {
+  MediaType,
+  PostStatus,
+  Region,
+  VerificationStatus,
+  VillageStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 
 export type PostSortMode = 'latest' | 'popular';
@@ -85,6 +91,104 @@ function mapPublicPost<
     comments_count: post.commentsCount,
     is_liked: Boolean(likes?.length),
     is_bookmarked: Boolean(bookmarks?.length),
+  };
+}
+
+export interface CreatePostPersistenceInput {
+  authorId: string;
+  status: PostStatus;
+  title: string;
+  content: string;
+  villageId: string | null;
+  proposedVillageName: string | null;
+  proposedVillageProvince: string | null;
+  proposedVillageRegion: Region | null;
+  publishedAt: Date | null;
+  media: Array<{
+    mediaType: MediaType;
+    url: string;
+    caption: string | null;
+    sortOrder: number;
+  }>;
+  evidences: Array<{
+    title: string;
+    sourceUrl: string | null;
+    imageUrl: string | null;
+    artisanInterviewed: string | null;
+    description: string | null;
+  }>;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const PUBLIC_POST_INCLUDE = {
+  author: {
+    select: {
+      id: true,
+      fullName: true,
+      avatarUrl: true,
+      role: true,
+      artisanProfile: {
+        select: { verificationStatus: true },
+      },
+    },
+  },
+  village: {
+    select: { id: true, name: true, slug: true, province: true, region: true },
+  },
+  media: {
+    orderBy: { sortOrder: 'asc' as const },
+    select: {
+      id: true,
+      mediaType: true,
+      url: true,
+      caption: true,
+      sortOrder: true,
+    },
+  },
+};
+
+const CREATED_POST_INCLUDE = {
+  ...PUBLIC_POST_INCLUDE,
+  evidences: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      title: true,
+      sourceUrl: true,
+      imageUrl: true,
+      artisanInterviewed: true,
+      description: true,
+      createdAt: true,
+    },
+  },
+};
+
+function mapPublicPost<
+  T extends {
+    author: {
+      id: string;
+      fullName: string;
+      avatarUrl: string | null;
+      role: string;
+      artisanProfile: { verificationStatus: VerificationStatus } | null;
+    };
+  },
+>(post: T) {
+  const isVerifiedArtisan =
+    post.author.artisanProfile?.verificationStatus ===
+    VerificationStatus.APPROVED;
+
+  return {
+    ...post,
+    author: {
+      id: post.author.id,
+      fullName: post.author.fullName,
+      avatarUrl: post.author.avatarUrl,
+      role: post.author.role,
+      isVerifiedArtisan,
+    },
   };
 }
 

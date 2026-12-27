@@ -48,12 +48,16 @@ describe('PostsService & PostsRepository', () => {
   };
 
   beforeEach(() => {
+    txPostCreate = jest.fn();
     prisma = {
       post: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
         count: jest.fn(),
       },
+      $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({ post: { create: txPostCreate } }),
+      ),
     };
     repository = new PostsRepository(prisma as unknown as PrismaService);
     service = new PostsService(repository);
@@ -96,7 +100,7 @@ describe('PostsService & PostsRepository', () => {
     );
 
     expect(result[0].author).toEqual({
-      id: 'user-1',
+      id: AUTHOR_ID,
       fullName: 'Trần Văn Bảy',
       avatarUrl: 'https://example.com/avatar.jpg',
       role: 'ARTISAN',
