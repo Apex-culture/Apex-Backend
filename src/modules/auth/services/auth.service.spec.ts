@@ -21,6 +21,7 @@ describe('AuthService', () => {
     fullName: 'Test User',
     role: UserRole.MEMBER,
     avatarUrl: null,
+    coverUrl: null,
     bio: null,
     isActive: true,
     createdAt: new Date(),

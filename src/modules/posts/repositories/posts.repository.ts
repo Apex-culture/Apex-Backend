@@ -18,82 +18,6 @@ export interface FindPublishedPostsOptions {
   userId?: string;
 }
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const PUBLIC_POST_INCLUDE = {
-  author: {
-    select: {
-      id: true,
-      fullName: true,
-      avatarUrl: true,
-      role: true,
-      artisanProfile: {
-        select: { verificationStatus: true },
-      },
-    },
-  },
-  village: {
-    select: { id: true, name: true, slug: true, province: true, region: true },
-  },
-  media: {
-    orderBy: { sortOrder: 'asc' as const },
-    select: {
-      id: true,
-      mediaType: true,
-      url: true,
-      caption: true,
-      sortOrder: true,
-    },
-  },
-};
-
-function publicPostInclude(userId?: string) {
-  return {
-    ...PUBLIC_POST_INCLUDE,
-    ...(userId
-      ? {
-          likes: { where: { userId }, select: { id: true } },
-          bookmarks: { where: { userId }, select: { id: true } },
-        }
-      : {}),
-  };
-}
-
-function mapPublicPost<
-  T extends {
-    likesCount: number;
-    commentsCount: number;
-    author: {
-      id: string;
-      fullName: string;
-      avatarUrl: string | null;
-      role: string;
-      artisanProfile: { verificationStatus: VerificationStatus } | null;
-    };
-    likes?: { id: string }[];
-    bookmarks?: { id: string }[];
-  },
->(post: T) {
-  const { likes, bookmarks, ...publicPost } = post;
-  return {
-    ...publicPost,
-    author: {
-      id: post.author.id,
-      fullName: post.author.fullName,
-      avatarUrl: post.author.avatarUrl,
-      role: post.author.role,
-      isVerifiedArtisan:
-        post.author.artisanProfile?.verificationStatus ===
-        VerificationStatus.APPROVED,
-    },
-    likes_count: post.likesCount,
-    comments_count: post.commentsCount,
-    is_liked: Boolean(likes?.length),
-    is_bookmarked: Boolean(bookmarks?.length),
-  };
-}
-
 export interface CreatePostPersistenceInput {
   authorId: string;
   status: PostStatus;
@@ -111,6 +35,33 @@ export interface CreatePostPersistenceInput {
     sortOrder: number;
   }>;
   evidences: Array<{
+    title: string;
+    sourceUrl: string | null;
+    imageUrl: string | null;
+    artisanInterviewed: string | null;
+    description: string | null;
+  }>;
+}
+
+export interface UpdatePostPersistenceInput {
+  postId: string;
+  title?: string;
+  content?: string;
+  status?: PostStatus;
+  villageId?: string | null;
+  proposedVillageName?: string | null;
+  proposedVillageProvince?: string | null;
+  proposedVillageRegion?: Region | null;
+  isEdited?: boolean;
+  editedAt?: Date | null;
+  publishedAt?: Date | null;
+  media?: Array<{
+    mediaType: MediaType;
+    url: string;
+    caption: string | null;
+    sortOrder: number;
+  }>;
+  evidences?: Array<{
     title: string;
     sourceUrl: string | null;
     imageUrl: string | null;
@@ -165,8 +116,22 @@ const CREATED_POST_INCLUDE = {
   },
 };
 
+function publicPostInclude(userId?: string) {
+  return {
+    ...PUBLIC_POST_INCLUDE,
+    ...(userId
+      ? {
+          likes: { where: { userId }, select: { id: true } },
+          bookmarks: { where: { userId }, select: { id: true } },
+        }
+      : {}),
+  };
+}
+
 function mapPublicPost<
   T extends {
+    likesCount: number;
+    commentsCount: number;
     author: {
       id: string;
       fullName: string;
@@ -174,27 +139,180 @@ function mapPublicPost<
       role: string;
       artisanProfile: { verificationStatus: VerificationStatus } | null;
     };
+    likes?: { id: string }[];
+    bookmarks?: { id: string }[];
   },
 >(post: T) {
-  const isVerifiedArtisan =
-    post.author.artisanProfile?.verificationStatus ===
-    VerificationStatus.APPROVED;
-
+  const { likes, bookmarks, ...publicPost } = post;
   return {
-    ...post,
+    ...publicPost,
     author: {
       id: post.author.id,
       fullName: post.author.fullName,
       avatarUrl: post.author.avatarUrl,
       role: post.author.role,
-      isVerifiedArtisan,
+      isVerifiedArtisan:
+        post.author.artisanProfile?.verificationStatus ===
+        VerificationStatus.APPROVED,
     },
+    likes_count: post.likesCount,
+    comments_count: post.commentsCount,
+    is_liked: Boolean(likes?.length),
+    is_bookmarked: Boolean(bookmarks?.length),
   };
 }
 
 @Injectable()
 export class PostsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  findAuthorForCreate(userId: string) {
+    return this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: {
+        id: true,
+        role: true,
+        isActive: true,
+        artisanProfile: {
+          select: { verificationStatus: true },
+        },
+      },
+    });
+  }
+
+  findActiveVillageById(villageId: string) {
+    if (!UUID_REGEX.test(villageId)) {
+      return Promise.resolve(null);
+    }
+
+    return this.prisma.craftVillage.findFirst({
+      where: {
+        id: villageId,
+        status: VillageStatus.ACTIVE,
+        deletedAt: null,
+      },
+      select: { id: true, name: true, slug: true },
+    });
+  }
+
+  async createPostWithRelations(input: CreatePostPersistenceInput) {
+    const created = await this.prisma.$transaction(async (tx) => {
+      return tx.post.create({
+        data: {
+          authorId: input.authorId,
+          status: input.status,
+          title: input.title,
+          content: input.content,
+          villageId: input.villageId,
+          proposedVillageName: input.proposedVillageName,
+          proposedVillageProvince: input.proposedVillageProvince,
+          proposedVillageRegion: input.proposedVillageRegion,
+          isVerified: false,
+          publishedAt: input.publishedAt,
+          ...(input.media.length > 0
+            ? {
+                media: {
+                  create: input.media,
+                },
+              }
+            : {}),
+          ...(input.evidences.length > 0
+            ? {
+                evidences: {
+                  create: input.evidences,
+                },
+              }
+            : {}),
+        },
+        include: CREATED_POST_INCLUDE,
+      });
+    });
+
+    const mapped = mapPublicPost(created);
+    return {
+      ...mapped,
+      priorityModeration: mapped.author.isVerifiedArtisan,
+    };
+  }
+
+  findOwnedPostById(postId: string) {
+    if (!UUID_REGEX.test(postId)) {
+      return Promise.resolve(null);
+    }
+
+    return this.prisma.post.findFirst({
+      where: { id: postId, deletedAt: null },
+      select: {
+        id: true,
+        authorId: true,
+        status: true,
+        title: true,
+        content: true,
+        villageId: true,
+        proposedVillageName: true,
+        proposedVillageProvince: true,
+        proposedVillageRegion: true,
+        isEdited: true,
+        editedAt: true,
+        publishedAt: true,
+        rejectionOrHideReason: true,
+      },
+    });
+  }
+
+  async updatePostWithRelations(input: UpdatePostPersistenceInput) {
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (input.media !== undefined) {
+        await tx.postMedia.deleteMany({ where: { postId: input.postId } });
+      }
+      if (input.evidences !== undefined) {
+        await tx.postEvidence.deleteMany({ where: { postId: input.postId } });
+      }
+
+      return tx.post.update({
+        where: { id: input.postId },
+        data: {
+          ...(input.title !== undefined ? { title: input.title } : {}),
+          ...(input.content !== undefined ? { content: input.content } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.villageId !== undefined
+            ? { villageId: input.villageId }
+            : {}),
+          ...(input.proposedVillageName !== undefined
+            ? { proposedVillageName: input.proposedVillageName }
+            : {}),
+          ...(input.proposedVillageProvince !== undefined
+            ? { proposedVillageProvince: input.proposedVillageProvince }
+            : {}),
+          ...(input.proposedVillageRegion !== undefined
+            ? { proposedVillageRegion: input.proposedVillageRegion }
+            : {}),
+          ...(input.isEdited !== undefined ? { isEdited: input.isEdited } : {}),
+          ...(input.editedAt !== undefined ? { editedAt: input.editedAt } : {}),
+          ...(input.publishedAt !== undefined
+            ? { publishedAt: input.publishedAt }
+            : {}),
+          ...(input.media !== undefined && input.media.length > 0
+            ? { media: { create: input.media } }
+            : {}),
+          ...(input.evidences !== undefined && input.evidences.length > 0
+            ? { evidences: { create: input.evidences } }
+            : {}),
+        },
+        include: CREATED_POST_INCLUDE,
+      });
+    });
+
+    return mapPublicPost(updated);
+  }
+
+  softDeletePost(postId: string) {
+    return this.prisma.post.update({
+      where: { id: postId },
+      data: { deletedAt: new Date() },
+      select: { id: true, deletedAt: true },
+    });
+  }
 
   async findPublished(options: FindPublishedPostsOptions | string = {}) {
     const normalized =

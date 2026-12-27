@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { PostStatus } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { UpdateUserDto } from '../dto/update-user.dto';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const PROFILE_SELECT = {
   id: true,
@@ -9,6 +13,7 @@ const PROFILE_SELECT = {
   fullName: true,
   role: true,
   avatarUrl: true,
+  coverUrl: true,
   bio: true,
   isActive: true,
   createdAt: true,
@@ -80,7 +85,7 @@ export class UsersRepository {
     userId: string,
     data: Pick<
       UpdateUserDto,
-      'fullName' | 'email' | 'phoneNumber' | 'avatarUrl' | 'bio'
+      'fullName' | 'email' | 'phoneNumber' | 'avatarUrl' | 'coverUrl' | 'bio'
     > & { passwordHash?: string },
   ) {
     return this.prisma.user.update({
@@ -92,6 +97,7 @@ export class UsersRepository {
           ? { phoneNumber: data.phoneNumber }
           : {}),
         ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+        ...(data.coverUrl !== undefined ? { coverUrl: data.coverUrl } : {}),
         ...(data.bio !== undefined ? { bio: data.bio } : {}),
         ...(data.passwordHash !== undefined
           ? { passwordHash: data.passwordHash }
@@ -101,9 +107,13 @@ export class UsersRepository {
     });
   }
 
-  findMyPosts(userId: string) {
+  findMyPosts(userId: string, status?: PostStatus) {
     return this.prisma.post.findMany({
-      where: { authorId: userId, deletedAt: null },
+      where: {
+        authorId: userId,
+        deletedAt: null,
+        ...(status ? { status } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -112,10 +122,15 @@ export class UsersRepository {
         status: true,
         isVerified: true,
         isEdited: true,
+        editedAt: true,
         likesCount: true,
         commentsCount: true,
         sharesCount: true,
         rejectionOrHideReason: true,
+        proposedVillageName: true,
+        proposedVillageProvince: true,
+        proposedVillageRegion: true,
+        publishedAt: true,
         createdAt: true,
         updatedAt: true,
         village: {
@@ -132,8 +147,72 @@ export class UsersRepository {
             id: true,
             mediaType: true,
             url: true,
+            caption: true,
+            sortOrder: true,
           },
           orderBy: { sortOrder: 'asc' },
+        },
+      },
+    });
+  }
+
+  findMyPostById(userId: string, postId: string) {
+    if (!UUID_REGEX.test(postId)) {
+      return Promise.resolve(null);
+    }
+
+    return this.prisma.post.findFirst({
+      where: { id: postId, authorId: userId, deletedAt: null },
+      select: {
+        id: true,
+        authorId: true,
+        title: true,
+        content: true,
+        status: true,
+        isVerified: true,
+        isEdited: true,
+        editedAt: true,
+        likesCount: true,
+        commentsCount: true,
+        sharesCount: true,
+        rejectionOrHideReason: true,
+        villageId: true,
+        proposedVillageName: true,
+        proposedVillageProvince: true,
+        proposedVillageRegion: true,
+        publishedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        village: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            province: true,
+            region: true,
+          },
+        },
+        media: {
+          select: {
+            id: true,
+            mediaType: true,
+            url: true,
+            caption: true,
+            sortOrder: true,
+          },
+          orderBy: { sortOrder: 'asc' },
+        },
+        evidences: {
+          select: {
+            id: true,
+            title: true,
+            sourceUrl: true,
+            imageUrl: true,
+            artisanInterviewed: true,
+            description: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: 'asc' },
         },
       },
     });

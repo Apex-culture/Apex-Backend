@@ -5,11 +5,13 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { OptionalAuth } from '../../../common/decorators/optional-auth.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
+import { QueryCraftVillagesDto } from '../dto/query-craft-villages.dto';
 import { JwtPayload } from '../../../common/interfaces/api-response.interface';
 import { CraftVillagesService } from '../services/craft-villages.service';
 
@@ -20,9 +22,11 @@ export class CraftVillagesController {
 
   @Public()
   @Get()
-  @ApiOperation({ summary: 'List active craft villages' })
-  findAll() {
-    return this.craftVillagesService.findAll();
+  @ApiOperation({
+    summary: 'List approved craft villages with map coordinates and filters',
+  })
+  findAll(@Query() query: QueryCraftVillagesDto) {
+    return this.craftVillagesService.findAll(query);
   }
 
   @OptionalAuth()

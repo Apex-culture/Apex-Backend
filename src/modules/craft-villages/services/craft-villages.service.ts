@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { QueryCraftVillagesDto } from '../dto/query-craft-villages.dto';
 import { CraftVillagesRepository } from '../repositories/craft-villages.repository';
 
 @Injectable()
@@ -7,8 +8,14 @@ export class CraftVillagesService {
     private readonly craftVillagesRepository: CraftVillagesRepository,
   ) {}
 
-  findAll() {
-    return this.craftVillagesRepository.findAll();
+  async findAll(query?: QueryCraftVillagesDto) {
+    const villages = await this.craftVillagesRepository.findAll(query);
+    return villages.map((v) => ({
+      ...v,
+      latitude: v.latitude !== null ? Number(v.latitude) : null,
+      longitude: v.longitude !== null ? Number(v.longitude) : null,
+      estimatedCost: v.estimatedCost !== null ? Number(v.estimatedCost) : null,
+    }));
   }
 
   async findPublicByIdOrSlug(slugOrId: string, userId?: string) {
