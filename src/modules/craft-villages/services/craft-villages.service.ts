@@ -18,6 +18,17 @@ export class CraftVillagesService {
     }));
   }
 
+  async findPublicByIdOrSlug(slugOrId: string, userId?: string) {
+    const village = await this.craftVillagesRepository.findActiveBySlugOrId(
+      slugOrId,
+      userId,
+    );
+    if (!village) {
+      throw new NotFoundException('Làng nghề không còn khả dụng.');
+    }
+    return village;
+  }
+
   async findOneActive(slugOrId: string) {
     const village =
       await this.craftVillagesRepository.findActiveBySlugOrId(slugOrId);

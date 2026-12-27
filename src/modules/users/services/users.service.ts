@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { UserRole, VerificationStatus } from '@prisma/client';
+import { PostStatus, UserRole, VerificationStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { UpdateUserDto } from '../dto/update-user.dto';
 import { UsersRepository } from '../repositories/users.repository';
@@ -121,8 +121,16 @@ export class UsersService {
     return this.formatProfile(updated);
   }
 
-  async getMyPosts(userId: string) {
-    return this.usersRepository.findMyPosts(userId);
+  async getMyPosts(userId: string, status?: PostStatus) {
+    return this.usersRepository.findMyPosts(userId, status);
+  }
+
+  async getMyPostById(userId: string, postId: string) {
+    const post = await this.usersRepository.findMyPostById(userId, postId);
+    if (!post) {
+      throw new NotFoundException('Không tìm thấy bài viết của bạn.');
+    }
+    return post;
   }
 
   async getMySaved(userId: string) {

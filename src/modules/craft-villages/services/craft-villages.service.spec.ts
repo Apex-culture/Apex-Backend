@@ -69,6 +69,24 @@ describe('CraftVillagesService', () => {
     expect(result).toEqual(mockVillage);
   });
 
+  it('returns bookmark state for an authenticated village detail request', async () => {
+    const village = {
+      id: '11111111-1111-4111-8111-111111111111',
+      slug: 'lang-gom-thanh-ha',
+      is_bookmarked: true,
+      experiences: [],
+    };
+    repository.findActiveBySlugOrId.mockResolvedValue(village as never);
+
+    const result = await service.findPublicByIdOrSlug(village.slug, 'user-1');
+
+    expect(repository.findActiveBySlugOrId).toHaveBeenCalledWith(
+      village.slug,
+      'user-1',
+    );
+    expect(result).toEqual(village);
+  });
+
   it('throws NotFoundException when village is missing or inactive', async () => {
     repository.findActiveBySlugOrId.mockResolvedValue(null);
 
