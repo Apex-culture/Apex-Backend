@@ -183,6 +183,62 @@ async function main() {
     );
   }
 
+  // 4. Optional Verified Artisan Account (when provided via environment variables)
+  const artisanEmail = process.env.SEED_ARTISAN_EMAIL;
+  const artisanPassword = process.env.SEED_ARTISAN_PASSWORD;
+  const artisanName = process.env.SEED_ARTISAN_NAME || 'Trần Văn Bảy';
+
+  if (artisanEmail && artisanPassword) {
+    const artisanPasswordHash = await bcrypt.hash(artisanPassword, 10);
+    const gomCraftType = await prisma.craftType.findFirst({
+      where: { slug: 'gom' },
+    });
+
+    const artisanUser = await prisma.user.upsert({
+      where: { email: artisanEmail },
+      update: {
+        fullName: artisanName,
+        role: UserRole.ARTISAN,
+        bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
+        avatarUrl:
+          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
+        isActive: true,
+      },
+      create: {
+        email: artisanEmail,
+        passwordHash: artisanPasswordHash,
+        fullName: artisanName,
+        role: UserRole.ARTISAN,
+        bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
+        avatarUrl:
+          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
+        isActive: true,
+      },
+    });
+
+    await prisma.artisanProfile.upsert({
+      where: { userId: artisanUser.id },
+      update: {
+        craftTypeId: gomCraftType?.id ?? null,
+        craftName: 'Làm gốm',
+        yearsOfExperience: 40,
+        verificationStatus: 'APPROVED',
+      },
+      create: {
+        userId: artisanUser.id,
+        craftTypeId: gomCraftType?.id ?? null,
+        craftName: 'Làm gốm',
+        yearsOfExperience: 40,
+        verificationStatus: 'APPROVED',
+      },
+    });
+    console.log(`Seeded verified artisan account: ${artisanEmail}`);
+  } else {
+    console.log(
+      'Skipped artisan seed (SEED_ARTISAN_EMAIL / SEED_ARTISAN_PASSWORD not set).',
+    );
+  }
+
   console.log('Seed completed successfully.');
 }
 
