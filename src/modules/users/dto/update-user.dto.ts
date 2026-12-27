@@ -59,6 +59,23 @@ export class UpdateUserDto {
   avatarUrl?: string | null;
 
   @ApiPropertyOptional({
+    example: 'https://example.com/cover.jpg',
+    description: 'HTTP(S) URL or base64 image data URI for profile cover',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === '' ? null : value,
+  )
+  @IsString()
+  @MaxLength(2_500_000, {
+    message: 'Ảnh bìa vượt quá dung lượng cho phép.',
+  })
+  @Matches(/^(https?:\/\/.+|data:image\/(png|jpeg|jpg|webp);base64,.+)$/i, {
+    message: 'Đường dẫn hoặc dữ liệu ảnh bìa không hợp lệ.',
+  })
+  coverUrl?: string | null;
+
+  @ApiPropertyOptional({
     example: 'Người yêu thích văn hóa làng nghề Việt Nam',
     maxLength: 300,
   })
