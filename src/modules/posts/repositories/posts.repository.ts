@@ -15,6 +15,83 @@ export interface FindPublishedPostsOptions {
   sort?: PostSortMode;
   page?: number;
   limit?: number;
+  userId?: string;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const PUBLIC_POST_INCLUDE = {
+  author: {
+    select: {
+      id: true,
+      fullName: true,
+      avatarUrl: true,
+      role: true,
+      artisanProfile: {
+        select: { verificationStatus: true },
+      },
+    },
+  },
+  village: {
+    select: { id: true, name: true, slug: true, province: true, region: true },
+  },
+  media: {
+    orderBy: { sortOrder: 'asc' as const },
+    select: {
+      id: true,
+      mediaType: true,
+      url: true,
+      caption: true,
+      sortOrder: true,
+    },
+  },
+};
+
+function publicPostInclude(userId?: string) {
+  return {
+    ...PUBLIC_POST_INCLUDE,
+    ...(userId
+      ? {
+          likes: { where: { userId }, select: { id: true } },
+          bookmarks: { where: { userId }, select: { id: true } },
+        }
+      : {}),
+  };
+}
+
+function mapPublicPost<
+  T extends {
+    likesCount: number;
+    commentsCount: number;
+    author: {
+      id: string;
+      fullName: string;
+      avatarUrl: string | null;
+      role: string;
+      artisanProfile: { verificationStatus: VerificationStatus } | null;
+    };
+    likes?: { id: string }[];
+    bookmarks?: { id: string }[];
+  },
+>(post: T) {
+  const { likes, bookmarks, ...publicPost } = post;
+  return {
+    ...publicPost,
+    author: {
+      id: post.author.id,
+      fullName: post.author.fullName,
+      avatarUrl: post.author.avatarUrl,
+      role: post.author.role,
+      isVerifiedArtisan:
+        post.author.artisanProfile?.verificationStatus ===
+        VerificationStatus.APPROVED,
+    },
+    likes_count: post.likesCount,
+    comments_count: post.commentsCount,
+    is_liked: Boolean(likes?.length),
+    is_bookmarked: Boolean(bookmarks?.length),
+  };
 }
 
 export interface CreatePostPersistenceInput {
@@ -119,89 +196,20 @@ function mapPublicPost<
 export class PostsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAuthorForCreate(userId: string) {
-    return this.prisma.user.findFirst({
-      where: { id: userId, deletedAt: null },
-      select: {
-        id: true,
-        role: true,
-        isActive: true,
-        artisanProfile: {
-          select: { verificationStatus: true },
-        },
-      },
-    });
-  }
-
-  findActiveVillageById(villageId: string) {
-    if (!UUID_REGEX.test(villageId)) {
-      return Promise.resolve(null);
-    }
-
-    return this.prisma.craftVillage.findFirst({
-      where: {
-        id: villageId,
-        status: VillageStatus.ACTIVE,
-        deletedAt: null,
-      },
-      select: { id: true, name: true, slug: true },
-    });
-  }
-
-  async createPostWithRelations(input: CreatePostPersistenceInput) {
-    const created = await this.prisma.$transaction(async (tx) => {
-      return tx.post.create({
-        data: {
-          authorId: input.authorId,
-          status: input.status,
-          title: input.title,
-          content: input.content,
-          villageId: input.villageId,
-          proposedVillageName: input.proposedVillageName,
-          proposedVillageProvince: input.proposedVillageProvince,
-          proposedVillageRegion: input.proposedVillageRegion,
-          isVerified: false,
-          publishedAt: input.publishedAt,
-          ...(input.media.length > 0
-            ? {
-                media: {
-                  create: input.media,
-                },
-              }
-            : {}),
-          ...(input.evidences.length > 0
-            ? {
-                evidences: {
-                  create: input.evidences,
-                },
-              }
-            : {}),
-        },
-        include: CREATED_POST_INCLUDE,
-      });
-    });
-
-    const mapped = mapPublicPost(created);
-    return {
-      ...mapped,
-      priorityModeration: mapped.author.isVerifiedArtisan,
-    };
-  }
-
-  async findPublished(options: FindPublishedPostsOptions = {}) {
-    const page = Math.max(1, options.page ?? 1);
-    const limit = Math.min(50, Math.max(1, options.limit ?? 20));
+  async findPublished(options: FindPublishedPostsOptions | string = {}) {
+    const normalized =
+      typeof options === 'string' ? { userId: options } : options;
+    const page = Math.max(1, normalized.page ?? 1);
+    const limit = Math.min(50, Math.max(1, normalized.limit ?? 20));
     const skip = (page - 1) * limit;
 
-    const where = {
-      status: PostStatus.PUBLISHED,
-      deletedAt: null,
-      ...(options.villageId ? { villageId: options.villageId } : {}),
-    };
-
     const items = await this.prisma.post.findMany({
-      where,
-      include: PUBLIC_POST_INCLUDE,
+      where: {
+        status: PostStatus.PUBLISHED,
+        deletedAt: null,
+        ...(normalized.villageId ? { villageId: normalized.villageId } : {}),
+      },
+      include: publicPostInclude(normalized.userId),
       orderBy: { publishedAt: 'desc' },
       skip,
       take: limit,
@@ -228,7 +236,7 @@ export class PostsRepository {
     if (sort === 'popular') {
       const allMatching = await this.prisma.post.findMany({
         where,
-        include: PUBLIC_POST_INCLUDE,
+        include: publicPostInclude(options.userId),
         orderBy: [{ likesCount: 'desc' }, { publishedAt: 'desc' }],
       });
 
@@ -241,21 +249,21 @@ export class PostsRepository {
         return timeB - timeA;
       });
 
-      const paged = sorted.slice(skip, skip + limit).map(mapPublicPost);
+      const items = sorted.slice(skip, skip + limit).map(mapPublicPost);
       return {
-        items: paged,
+        items,
         meta: {
           page,
           limit,
           total,
-          hasMore: skip + paged.length < total,
+          hasMore: skip + items.length < total,
         },
       };
     }
 
     const rawItems = await this.prisma.post.findMany({
       where,
-      include: PUBLIC_POST_INCLUDE,
+      include: publicPostInclude(options.userId),
       orderBy: { publishedAt: 'desc' },
       skip,
       take: limit,
@@ -273,7 +281,7 @@ export class PostsRepository {
     };
   }
 
-  async findPublishedById(postId: string) {
+  async findPublishedById(postId: string, userId?: string) {
     if (!UUID_REGEX.test(postId)) {
       return null;
     }
@@ -284,7 +292,7 @@ export class PostsRepository {
         status: PostStatus.PUBLISHED,
         deletedAt: null,
       },
-      include: PUBLIC_POST_INCLUDE,
+      include: publicPostInclude(userId),
     });
 
     return post ? mapPublicPost(post) : null;
