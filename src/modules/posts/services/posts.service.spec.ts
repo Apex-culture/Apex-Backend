@@ -53,12 +53,16 @@ describe('PostsService & PostsRepository', () => {
   let service: PostsService;
   let repository: PostsRepository;
   let txPostCreate: jest.Mock;
+  let txPostUpdate: jest.Mock;
+  let txPostMediaDeleteMany: jest.Mock;
+  let txPostEvidenceDeleteMany: jest.Mock;
   let prisma: {
     post: {
       findMany: jest.Mock;
       findFirst: jest.Mock;
       count: jest.Mock;
       create: jest.Mock;
+      update: jest.Mock;
     };
     user: {
       findFirst: jest.Mock;
@@ -71,12 +75,16 @@ describe('PostsService & PostsRepository', () => {
 
   beforeEach(() => {
     txPostCreate = jest.fn();
+    txPostUpdate = jest.fn();
+    txPostMediaDeleteMany = jest.fn();
+    txPostEvidenceDeleteMany = jest.fn();
     prisma = {
       post: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
         count: jest.fn(),
         create: jest.fn(),
+        update: jest.fn(),
       },
       user: {
         findFirst: jest.fn(),
@@ -85,7 +93,11 @@ describe('PostsService & PostsRepository', () => {
         findFirst: jest.fn(),
       },
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
-        fn({ post: { create: txPostCreate } }),
+        fn({
+          post: { create: txPostCreate, update: txPostUpdate },
+          postMedia: { deleteMany: txPostMediaDeleteMany },
+          postEvidence: { deleteMany: txPostEvidenceDeleteMany },
+        }),
       ),
     };
     repository = new PostsRepository(prisma as unknown as PrismaService);
@@ -407,6 +419,151 @@ describe('PostsService & PostsRepository', () => {
           'http://localhost:3000',
         ),
       ).toThrow(BadRequestException);
+    });
+  });
+
+  describe('updatePost & deletePost (AV-17)', () => {
+    it('edits own PUBLISHED post directly with isEdited=true and keeps PUBLISHED status', async () => {
+      prisma.post.findFirst.mockResolvedValue({
+        id: POST_ID_1,
+        authorId: AUTHOR_ID,
+        status: PostStatus.PUBLISHED,
+        title: 'Tiêu đề cũ',
+        content: 'Nội dung cũ đủ dài để hợp lệ khi đăng bài viết.',
+        villageId: VILLAGE_ID,
+        proposedVillageName: null,
+        proposedVillageProvince: null,
+        proposedVillageRegion: null,
+        isEdited: false,
+        editedAt: null,
+        publishedAt: new Date('2026-12-20T08:00:00.000Z'),
+        rejectionOrHideReason: null,
+      });
+      txPostUpdate.mockResolvedValue(
+        makeRawPost({
+          title: 'Tiêu đề đã chỉnh sửa',
+          isEdited: true,
+        }),
+      );
+
+      const updated = await service.updatePost(AUTHOR_ID, POST_ID_1, {
+        title: 'Tiêu đề đã chỉnh sửa',
+        media: [
+          {
+            mediaType: MediaType.IMAGE,
+            url: '/uploads/new-photo.jpg',
+            caption: 'Ảnh mới',
+            sortOrder: 0,
+          },
+        ],
+      });
+
+      expect(txPostMediaDeleteMany).toHaveBeenCalledWith({
+        where: { postId: POST_ID_1 },
+      });
+      expect(txPostUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: POST_ID_1 },
+          data: expect.objectContaining({
+            title: 'Tiêu đề đã chỉnh sửa',
+            status: PostStatus.PUBLISHED,
+            isEdited: true,
+          }),
+        }),
+      );
+      expect(updated.id).toBe(POST_ID_1);
+    });
+
+    it('blocks editing another user post with ForbiddenException', async () => {
+      prisma.post.findFirst.mockResolvedValue({
+        id: POST_ID_1,
+        authorId: AUTHOR_ID,
+        status: PostStatus.PUBLISHED,
+        title: 'Tiêu đề',
+        content: 'Nội dung đủ dài để kiểm tra quyền sở hữu bài viết.',
+        villageId: VILLAGE_ID,
+        proposedVillageName: null,
+        proposedVillageProvince: null,
+        proposedVillageRegion: null,
+        isEdited: false,
+        editedAt: null,
+        publishedAt: new Date(),
+        rejectionOrHideReason: null,
+      });
+
+      await expect(
+        service.updatePost('other-user-id', POST_ID_1, { title: 'Hack' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('blocks editing a PRIVATE post removed for violation', async () => {
+      prisma.post.findFirst.mockResolvedValue({
+        id: POST_ID_1,
+        authorId: AUTHOR_ID,
+        status: PostStatus.PRIVATE,
+        title: 'Bài vi phạm',
+        content: 'Nội dung vi phạm quy định cộng đồng.',
+        villageId: VILLAGE_ID,
+        proposedVillageName: null,
+        proposedVillageProvince: null,
+        proposedVillageRegion: null,
+        isEdited: false,
+        editedAt: null,
+        publishedAt: new Date(),
+        rejectionOrHideReason: 'Quảng cáo thương mại vi phạm quy định.',
+      });
+
+      await expect(
+        service.updatePost(AUTHOR_ID, POST_ID_1, {
+          status: PostStatus.PUBLISHED,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('soft-deletes own post and blocks deleting other users posts', async () => {
+      prisma.post.findFirst.mockResolvedValue({
+        id: POST_ID_1,
+        authorId: AUTHOR_ID,
+        status: PostStatus.PUBLISHED,
+        title: 'Tiêu đề',
+        content: 'Nội dung',
+        villageId: VILLAGE_ID,
+        proposedVillageName: null,
+        proposedVillageProvince: null,
+        proposedVillageRegion: null,
+        isEdited: false,
+        editedAt: null,
+        publishedAt: new Date(),
+        rejectionOrHideReason: null,
+      });
+      prisma.post.update.mockResolvedValue({
+        id: POST_ID_1,
+        deletedAt: new Date(),
+      });
+
+      await expect(
+        service.deletePost('other-user-id', POST_ID_1),
+      ).rejects.toThrow(ForbiddenException);
+
+      const deleted = await service.deletePost(AUTHOR_ID, POST_ID_1);
+      expect(deleted).toEqual({ deleted: true, postId: POST_ID_1 });
+      expect(prisma.post.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: POST_ID_1 },
+          data: { deletedAt: expect.any(Date) },
+        }),
+      );
+    });
+
+    it('throws NotFoundException when updating or deleting non-existent post', async () => {
+      prisma.post.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.updatePost(AUTHOR_ID, POST_ID_1, { title: 'Test mới' }),
+      ).rejects.toThrow(NotFoundException);
+      await expect(service.deletePost(AUTHOR_ID, POST_ID_1)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

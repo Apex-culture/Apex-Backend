@@ -43,6 +43,33 @@ export interface CreatePostPersistenceInput {
   }>;
 }
 
+export interface UpdatePostPersistenceInput {
+  postId: string;
+  title?: string;
+  content?: string;
+  status?: PostStatus;
+  villageId?: string | null;
+  proposedVillageName?: string | null;
+  proposedVillageProvince?: string | null;
+  proposedVillageRegion?: Region | null;
+  isEdited?: boolean;
+  editedAt?: Date | null;
+  publishedAt?: Date | null;
+  media?: Array<{
+    mediaType: MediaType;
+    url: string;
+    caption: string | null;
+    sortOrder: number;
+  }>;
+  evidences?: Array<{
+    title: string;
+    sourceUrl: string | null;
+    imageUrl: string | null;
+    artisanInterviewed: string | null;
+    description: string | null;
+  }>;
+}
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -206,6 +233,85 @@ export class PostsRepository {
       ...mapped,
       priorityModeration: mapped.author.isVerifiedArtisan,
     };
+  }
+
+  findOwnedPostById(postId: string) {
+    if (!UUID_REGEX.test(postId)) {
+      return Promise.resolve(null);
+    }
+
+    return this.prisma.post.findFirst({
+      where: { id: postId, deletedAt: null },
+      select: {
+        id: true,
+        authorId: true,
+        status: true,
+        title: true,
+        content: true,
+        villageId: true,
+        proposedVillageName: true,
+        proposedVillageProvince: true,
+        proposedVillageRegion: true,
+        isEdited: true,
+        editedAt: true,
+        publishedAt: true,
+        rejectionOrHideReason: true,
+      },
+    });
+  }
+
+  async updatePostWithRelations(input: UpdatePostPersistenceInput) {
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (input.media !== undefined) {
+        await tx.postMedia.deleteMany({ where: { postId: input.postId } });
+      }
+      if (input.evidences !== undefined) {
+        await tx.postEvidence.deleteMany({ where: { postId: input.postId } });
+      }
+
+      return tx.post.update({
+        where: { id: input.postId },
+        data: {
+          ...(input.title !== undefined ? { title: input.title } : {}),
+          ...(input.content !== undefined ? { content: input.content } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.villageId !== undefined
+            ? { villageId: input.villageId }
+            : {}),
+          ...(input.proposedVillageName !== undefined
+            ? { proposedVillageName: input.proposedVillageName }
+            : {}),
+          ...(input.proposedVillageProvince !== undefined
+            ? { proposedVillageProvince: input.proposedVillageProvince }
+            : {}),
+          ...(input.proposedVillageRegion !== undefined
+            ? { proposedVillageRegion: input.proposedVillageRegion }
+            : {}),
+          ...(input.isEdited !== undefined ? { isEdited: input.isEdited } : {}),
+          ...(input.editedAt !== undefined ? { editedAt: input.editedAt } : {}),
+          ...(input.publishedAt !== undefined
+            ? { publishedAt: input.publishedAt }
+            : {}),
+          ...(input.media !== undefined && input.media.length > 0
+            ? { media: { create: input.media } }
+            : {}),
+          ...(input.evidences !== undefined && input.evidences.length > 0
+            ? { evidences: { create: input.evidences } }
+            : {}),
+        },
+        include: CREATED_POST_INCLUDE,
+      });
+    });
+
+    return mapPublicPost(updated);
+  }
+
+  softDeletePost(postId: string) {
+    return this.prisma.post.update({
+      where: { id: postId },
+      data: { deletedAt: new Date() },
+      select: { id: true, deletedAt: true },
+    });
   }
 
   async findPublished(options: FindPublishedPostsOptions | string = {}) {

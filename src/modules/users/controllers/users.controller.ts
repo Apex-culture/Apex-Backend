@@ -1,6 +1,14 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { PostStatus, UserRole } from '@prisma/client';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { UpdateUserDto } from '../dto/update-user.dto';
@@ -30,9 +38,38 @@ export class UsersController {
   }
 
   @Get('me/posts')
-  @ApiOperation({ summary: 'Get posts authored by current user' })
-  getMyPosts(@CurrentUser('sub') userId: string) {
-    return this.usersService.getMyPosts(userId);
+  @ApiOperation({
+    summary:
+      'Get posts authored by current user (optional status filter: PUBLISHED | PRIVATE)',
+  })
+  @ApiQuery({ name: 'status', required: false, enum: PostStatus })
+  getMyPosts(
+    @CurrentUser('sub') userId: string,
+    @Query('status') status?: string,
+  ) {
+    let parsedStatus: PostStatus | undefined;
+    if (status !== undefined && status.trim() !== '') {
+      const upper = status.trim().toUpperCase();
+      if (upper !== PostStatus.PUBLISHED && upper !== PostStatus.PRIVATE) {
+        throw new BadRequestException(
+          'Tham số status chỉ chấp nhận PUBLISHED hoặc PRIVATE',
+        );
+      }
+      parsedStatus = upper as PostStatus;
+    }
+    return this.usersService.getMyPosts(userId, parsedStatus);
+  }
+
+  @Get('me/posts/:postId')
+  @ApiOperation({
+    summary:
+      'Get full detail of a post authored by the current user (for editing)',
+  })
+  getMyPostById(
+    @CurrentUser('sub') userId: string,
+    @Param('postId') postId: string,
+  ) {
+    return this.usersService.getMyPostById(userId, postId);
   }
 
   @Get('me/saved')

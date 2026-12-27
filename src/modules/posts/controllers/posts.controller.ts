@@ -2,9 +2,11 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -32,6 +34,7 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { JwtPayload } from '../../../common/interfaces/api-response.interface';
 import { InteractionsService } from '../../interactions/services/interactions.service';
 import { CreatePostDto } from '../dto/create-post.dto';
+import { UpdatePostDto } from '../dto/update-post.dto';
 import {
   ALLOWED_IMAGE_MIME_TYPES,
   ALLOWED_VIDEO_MIME_TYPES,
@@ -183,6 +186,34 @@ export class PostsController {
   })
   createPost(@CurrentUser('sub') userId: string, @Body() dto: CreatePostDto) {
     return this.postsService.createPost(userId, dto);
+  }
+
+  @Patch(':postId')
+  @ApiBearerAuth()
+  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @ApiOperation({
+    summary:
+      'Update own post (edits on PUBLISHED posts go live immediately with isEdited=true)',
+  })
+  updatePost(
+    @CurrentUser('sub') userId: string,
+    @Param('postId') postId: string,
+    @Body() dto: UpdatePostDto,
+  ) {
+    return this.postsService.updatePost(userId, postId, dto);
+  }
+
+  @Delete(':postId')
+  @ApiBearerAuth()
+  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Soft-delete own post',
+  })
+  deletePost(
+    @CurrentUser('sub') userId: string,
+    @Param('postId') postId: string,
+  ) {
+    return this.postsService.deletePost(userId, postId);
   }
 
   @Post(':postId/like')
