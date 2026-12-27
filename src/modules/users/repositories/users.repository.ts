@@ -1,5 +1,31 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service';
+import { UpdateUserDto } from '../dto/update-user.dto';
+
+const PROFILE_SELECT = {
+  id: true,
+  email: true,
+  phoneNumber: true,
+  fullName: true,
+  role: true,
+  avatarUrl: true,
+  bio: true,
+  isActive: true,
+  createdAt: true,
+  artisanProfile: {
+    select: {
+      verificationStatus: true,
+      craftName: true,
+      craftType: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+        },
+      },
+    },
+  },
+} as const;
 
 @Injectable()
 export class UsersRepository {
@@ -19,5 +45,171 @@ export class UsersRepository {
       },
       take: 20,
     });
+  }
+
+  findProfileById(userId: string) {
+    return this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: PROFILE_SELECT,
+    });
+  }
+
+  findByIdWithAuth(userId: string) {
+    return this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: {
+        id: true,
+        email: true,
+        passwordHash: true,
+      },
+    });
+  }
+
+  findByEmailExcludingUser(email: string, excludeUserId: string) {
+    return this.prisma.user.findFirst({
+      where: {
+        email,
+        id: { not: excludeUserId },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+  }
+
+  updateProfile(
+    userId: string,
+    data: Pick<
+      UpdateUserDto,
+      'fullName' | 'email' | 'phoneNumber' | 'avatarUrl' | 'bio'
+    > & { passwordHash?: string },
+  ) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
+        ...(data.email !== undefined ? { email: data.email } : {}),
+        ...(data.phoneNumber !== undefined
+          ? { phoneNumber: data.phoneNumber }
+          : {}),
+        ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+        ...(data.bio !== undefined ? { bio: data.bio } : {}),
+        ...(data.passwordHash !== undefined
+          ? { passwordHash: data.passwordHash }
+          : {}),
+      },
+      select: PROFILE_SELECT,
+    });
+  }
+
+  findMyPosts(userId: string) {
+    return this.prisma.post.findMany({
+      where: { authorId: userId, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        status: true,
+        isVerified: true,
+        isEdited: true,
+        likesCount: true,
+        commentsCount: true,
+        sharesCount: true,
+        rejectionOrHideReason: true,
+        createdAt: true,
+        updatedAt: true,
+        village: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            province: true,
+            region: true,
+          },
+        },
+        media: {
+          select: {
+            id: true,
+            mediaType: true,
+            url: true,
+          },
+          orderBy: { sortOrder: 'asc' },
+        },
+      },
+    });
+  }
+
+  async findMySaved(userId: string) {
+    const [savedVillages, postBookmarks] = await Promise.all([
+      this.prisma.savedVillage.findMany({
+        where: {
+          userId,
+          village: { deletedAt: null },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          createdAt: true,
+          village: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              province: true,
+              region: true,
+              thumbnailUrl: true,
+              isVerified: true,
+            },
+          },
+        },
+      }),
+      this.prisma.postBookmark.findMany({
+        where: {
+          userId,
+          post: { deletedAt: null, status: 'PUBLISHED' },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          createdAt: true,
+          post: {
+            select: {
+              id: true,
+              title: true,
+              likesCount: true,
+              commentsCount: true,
+              author: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  avatarUrl: true,
+                  role: true,
+                },
+              },
+              village: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      villages: savedVillages.map((item) => ({
+        savedId: item.id,
+        savedAt: item.createdAt,
+        ...item.village,
+      })),
+      posts: postBookmarks.map((item) => ({
+        bookmarkId: item.id,
+        savedAt: item.createdAt,
+        ...item.post,
+      })),
+    };
   }
 }

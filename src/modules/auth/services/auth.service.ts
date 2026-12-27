@@ -10,6 +10,7 @@ import * as bcrypt from 'bcryptjs';
 import { createHash, randomUUID } from 'crypto';
 import { JwtPayload } from '../../../common/interfaces/api-response.interface';
 import { LoginDto } from '../dto/login.dto';
+import { LogoutDto } from '../dto/logout.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
 import { RegisterAccountType, RegisterDto } from '../dto/register.dto';
 import {
@@ -139,8 +140,14 @@ export class AuthService {
     return this.issueTokenPair(user);
   }
 
-  async logout(userId: string, dto: RefreshTokenDto) {
-    const tokenHash = this.hashToken(dto.refreshToken);
+  async logout(userId: string, dto?: LogoutDto) {
+    const refreshToken = dto?.refreshToken?.trim();
+    if (!refreshToken) {
+      await this.authRepository.revokeAllUserRefreshTokens(userId);
+      return { revoked: true };
+    }
+
+    const tokenHash = this.hashToken(refreshToken);
     const storedToken =
       await this.authRepository.findRefreshTokenByHash(tokenHash);
 
@@ -169,7 +176,7 @@ export class AuthService {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
-      phoneNumber: user.phoneNumber,
+      phoneNumber: user.phoneNumber ?? null,
       role: user.role,
       avatarUrl: user.avatarUrl,
       bio: user.bio,
