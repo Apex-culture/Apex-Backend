@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PostStatus, VillageStatus } from '@prisma/client';
+import { PostStatus, VerificationStatus, VillageStatus } from '@prisma/client';
 import { BookmarkTargetType } from '../dto/toggle-bookmark.dto';
 import { PrismaService } from '../../../database/prisma.service';
 
@@ -149,6 +149,9 @@ export class InteractionsRepository {
                       fullName: true,
                       avatarUrl: true,
                       role: true,
+                      artisanProfile: {
+                        select: { verificationStatus: true },
+                      },
                     },
                   },
                   village: {
@@ -196,16 +199,32 @@ export class InteractionsRepository {
     const items = [
       ...posts.map((bookmark) => {
         const { likes, bookmarks, ...post } = bookmark.post;
+        const isLiked = Boolean(likes.length);
+        const isBookmarked = Boolean(bookmarks.length);
+        const mappedAuthor = post.author
+          ? (() => {
+              const { artisanProfile, ...author } = post.author;
+              return {
+                ...author,
+                isVerifiedArtisan:
+                  artisanProfile?.verificationStatus ===
+                  VerificationStatus.APPROVED,
+              };
+            })()
+          : undefined;
         return {
           targetType: BookmarkTargetType.POST,
           targetId: bookmark.postId,
           createdAt: bookmark.createdAt,
           post: {
             ...post,
+            ...(mappedAuthor ? { author: mappedAuthor } : {}),
             likes_count: post.likesCount,
             comments_count: post.commentsCount,
-            is_liked: Boolean(likes.length),
-            is_bookmarked: Boolean(bookmarks.length),
+            is_liked: isLiked,
+            is_bookmarked: isBookmarked,
+            isLiked,
+            isBookmarked,
           },
         };
       }),

@@ -4,6 +4,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -217,6 +219,8 @@ export class PostsController {
   }
 
   @Post(':postId/like')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Toggle like for a published post' })
   toggleLike(
     @CurrentUser() user: JwtPayload,
