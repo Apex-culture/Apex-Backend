@@ -1,4 +1,12 @@
-import { PrismaClient, Region, UserRole, VillageStatus } from '@prisma/client';
+import {
+  MediaType,
+  PostStatus,
+  PrismaClient,
+  Region,
+  UserRole,
+  VerificationStatus,
+  VillageStatus,
+} from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -363,6 +371,170 @@ async function main() {
     console.log(
       'Skipped artisan seed (SEED_ARTISAN_EMAIL / SEED_ARTISAN_PASSWORD not set).',
     );
+  }
+
+  // 5. Seed Community Demo Accounts & Sample Published Posts (Real UUIDs for Feed, Like, Bookmark & Comments)
+  const demoPasswordHash = await bcrypt.hash('Demo@123456', 10);
+  const gomCraftTypeForDemo = craftTypes['gom-su'];
+  const thanhHaVillage = await prisma.craftVillage.findUnique({
+    where: { slug: 'lang-gom-thanh-ha' },
+  });
+  const vanPhucVillage = await prisma.craftVillage.findUnique({
+    where: { slug: 'lang-lua-van-phuc' },
+  });
+  const kimBongVillage = await prisma.craftVillage.findUnique({
+    where: { slug: 'lang-moc-kim-bong' },
+  });
+
+  const demoArtisan = await prisma.user.upsert({
+    where: { email: 'nghenhan.bay@apex.local' },
+    update: {
+      fullName: 'Trần Văn Bảy',
+      role: UserRole.ARTISAN,
+      isActive: true,
+    },
+    create: {
+      email: 'nghenhan.bay@apex.local',
+      passwordHash: demoPasswordHash,
+      fullName: 'Trần Văn Bảy',
+      role: UserRole.ARTISAN,
+      bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
+      avatarUrl:
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+      isActive: true,
+    },
+  });
+
+  await prisma.artisanProfile.upsert({
+    where: { userId: demoArtisan.id },
+    update: {
+      craftTypeId: gomCraftTypeForDemo ?? null,
+      craftVillageId: thanhHaVillage?.id ?? null,
+      craftName: 'Gốm đất nung Thanh Hà',
+      yearsOfExperience: 40,
+      verificationStatus: VerificationStatus.APPROVED,
+    },
+    create: {
+      userId: demoArtisan.id,
+      craftTypeId: gomCraftTypeForDemo ?? null,
+      craftVillageId: thanhHaVillage?.id ?? null,
+      craftName: 'Gốm đất nung Thanh Hà',
+      yearsOfExperience: 40,
+      verificationStatus: VerificationStatus.APPROVED,
+    },
+  });
+
+  const demoMember = await prisma.user.upsert({
+    where: { email: 'minhanh@apex.local' },
+    update: {
+      fullName: 'Nguyễn Minh Anh',
+      role: UserRole.MEMBER,
+      isActive: true,
+    },
+    create: {
+      email: 'minhanh@apex.local',
+      passwordHash: demoPasswordHash,
+      fullName: 'Nguyễn Minh Anh',
+      role: UserRole.MEMBER,
+      bio: 'Yêu thích du lịch văn hóa và khám phá làng nghề truyền thống Việt Nam.',
+      avatarUrl:
+        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80',
+      isActive: true,
+    },
+  });
+
+  const existingPostsCount = await prisma.post.count({
+    where: { deletedAt: null },
+  });
+
+  if (existingPostsCount === 0) {
+    const samplePosts = [
+      {
+        id: '11111111-1111-4111-8111-111111111101',
+        authorId: demoArtisan.id,
+        villageId: thanhHaVillage?.id ?? null,
+        title: 'Một buổi sáng chuốt gốm bên bờ sông Thu Bồn',
+        content:
+          'Từ 8h sáng các lò gốm tại khối Nam Diêu đã đỏ lửa. Du khách đến trải nghiệm nên mặc trang phục thoải mái để tự tay chuốt đất sét bên bàn xoay và nghe nghệ nhân kể chuyện 500 năm giữ lửa.',
+        isVerified: true,
+        publishedAt: new Date('2026-12-25T07:00:00.000Z'),
+        imageUrl:
+          'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=900&q=80',
+        initialComment: {
+          authorId: demoMember.id,
+          content:
+            'Cho mình hỏi cuối tuần làng gốm có nhận nhóm khách đi lẻ trải nghiệm chuốt gốm không ạ?',
+        },
+      },
+      {
+        id: '11111111-1111-4111-8111-111111111102',
+        authorId: demoMember.id,
+        villageId: vanPhucVillage?.id ?? null,
+        title: 'Kinh nghiệm đi dệt lụa cuối tuần tại Hà Đông',
+        content:
+          'Chỉ mất hơn 30 phút từ trung tâm Hà Nội, bạn có thể dạo quanh phố lụa Vạn Phúc, xem khung cửi cổ hoạt động và tìm hiểu cách nhuộm lụa tự nhiên truyền thống.',
+        isVerified: true,
+        publishedAt: new Date('2026-12-24T10:30:00.000Z'),
+        imageUrl:
+          'https://images.unsplash.com/photo-1610701596007-11502861dcfa?w=900&q=80',
+        initialComment: {
+          authorId: demoArtisan.id,
+          content:
+            'Cảm ơn bạn đã chia sẻ! Nên ghé xưởng dệt vào buổi sáng khoảng 8h30–10h30 để thấy rõ nhất quy trình lên khung cửi.',
+        },
+      },
+      {
+        id: '11111111-1111-4111-8111-111111111103',
+        authorId: demoMember.id,
+        villageId: kimBongVillage?.id ?? null,
+        title: 'Khám phá nghề mộc Kim Bồng và kỹ thuật chạm khắc gỗ',
+        content:
+          'Những đường đục tinh xảo của người thợ mộc Kim Bồng mang dấu ấn hàng trăm năm bên dòng Thu Bồn. Buổi sáng là thời điểm lý tưởng để ghé thăm xưởng và trò chuyện cùng các nghệ nhân.',
+        isVerified: false,
+        publishedAt: new Date('2026-12-23T08:15:00.000Z'),
+        imageUrl:
+          'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=900&q=80',
+        initialComment: null,
+      },
+    ];
+
+    for (const item of samplePosts) {
+      await prisma.post.create({
+        data: {
+          id: item.id,
+          authorId: item.authorId,
+          villageId: item.villageId,
+          title: item.title,
+          content: item.content,
+          status: PostStatus.PUBLISHED,
+          isVerified: item.isVerified,
+          publishedAt: item.publishedAt,
+          commentsCount: item.initialComment ? 1 : 0,
+          media: {
+            create: [
+              {
+                mediaType: MediaType.IMAGE,
+                url: item.imageUrl,
+                sortOrder: 0,
+              },
+            ],
+          },
+          ...(item.initialComment
+            ? {
+                comments: {
+                  create: [
+                    {
+                      authorId: item.initialComment.authorId,
+                      content: item.initialComment.content,
+                    },
+                  ],
+                },
+              }
+            : {}),
+        },
+      });
+    }
+    console.log('Seeded 3 published community posts with sample comments.');
   }
 
   console.log('Seed completed successfully.');
