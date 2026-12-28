@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { JwtPayload } from '../../../common/interfaces/api-response.interface';
@@ -13,6 +21,7 @@ export class BookmarksController {
   constructor(private readonly interactionsService: InteractionsService) {}
 
   @Post('toggle')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Toggle a post or craft village bookmark' })
   toggle(@CurrentUser() user: JwtPayload, @Body() dto: ToggleBookmarkDto) {
     return this.interactionsService.toggleBookmark(
