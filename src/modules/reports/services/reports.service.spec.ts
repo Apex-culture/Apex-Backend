@@ -135,4 +135,70 @@ describe('ReportsService', () => {
       }),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('creates a PENDING report for another user post', async () => {
+    repository.findPublishedPostForReport.mockResolvedValue({
+      id: 'post-1',
+      authorId: 'author-2',
+    });
+    repository.createReport.mockResolvedValue({
+      id: 'report-post-1',
+      targetType: ReportTargetType.POST,
+      postId: 'post-1',
+      commentId: null,
+      reason: ReportReason.INACCURATE_INFO,
+      description: 'Sai địa danh làng nghề',
+      status: ReportStatus.PENDING,
+      createdAt: new Date('2026-12-29T09:00:00.000Z'),
+    });
+
+    const result = await service.createReport('reporter-1', {
+      targetType: ReportTargetType.POST,
+      postId: 'post-1',
+      reason: ReportReason.INACCURATE_INFO,
+      description: '  Sai địa danh làng nghề  ',
+    });
+
+    expect(repository.createReport).toHaveBeenCalledWith({
+      reporterId: 'reporter-1',
+      targetType: ReportTargetType.POST,
+      postId: 'post-1',
+      reason: ReportReason.INACCURATE_INFO,
+      description: 'Sai địa danh làng nghề',
+    });
+    expect(result.report.status).toBe(ReportStatus.PENDING);
+  });
+
+  it('rejects self-reporting own post', async () => {
+    repository.findPublishedPostForReport.mockResolvedValue({
+      id: 'post-1',
+      authorId: 'reporter-1',
+    });
+
+    await expect(
+      service.createReport('reporter-1', {
+        targetType: ReportTargetType.POST,
+        postId: 'post-1',
+        reason: ReportReason.SPAM_OR_ADS,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects duplicate report on the same post', async () => {
+    repository.findPublishedPostForReport.mockResolvedValue({
+      id: 'post-1',
+      authorId: 'author-2',
+    });
+    repository.findExistingPostReport.mockResolvedValue({
+      id: 'report-post-1',
+    });
+
+    await expect(
+      service.createReport('reporter-1', {
+        targetType: ReportTargetType.POST,
+        postId: 'post-1',
+        reason: ReportReason.COPYRIGHT_VIOLATION,
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
 });
