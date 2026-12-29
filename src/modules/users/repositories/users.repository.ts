@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PostStatus } from '@prisma/client';
+import { PostStatus, ShareType, VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { UpdateUserDto } from '../dto/update-user.dto';
 
@@ -290,5 +290,89 @@ export class UsersRepository {
         ...item.post,
       })),
     };
+  }
+
+  async findMyShares(userId: string) {
+    const shares = await this.prisma.postShare.findMany({
+      where: {
+        userId,
+        shareType: ShareType.ACCOUNT,
+        post: {
+          status: PostStatus.PUBLISHED,
+          deletedAt: null,
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        postId: true,
+        shareType: true,
+        caption: true,
+        createdAt: true,
+        post: {
+          select: {
+            id: true,
+            title: true,
+            content: true,
+            isVerified: true,
+            likesCount: true,
+            commentsCount: true,
+            sharesCount: true,
+            publishedAt: true,
+            createdAt: true,
+            author: {
+              select: {
+                id: true,
+                fullName: true,
+                avatarUrl: true,
+                role: true,
+                artisanProfile: {
+                  select: { verificationStatus: true },
+                },
+              },
+            },
+            village: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                province: true,
+                region: true,
+              },
+            },
+            media: {
+              select: {
+                id: true,
+                mediaType: true,
+                url: true,
+                caption: true,
+                sortOrder: true,
+              },
+              orderBy: { sortOrder: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    return shares.map((item) => {
+      const { artisanProfile, ...author } = item.post.author;
+      return {
+        id: item.id,
+        postId: item.postId,
+        shareType: item.shareType,
+        caption: item.caption,
+        createdAt: item.createdAt,
+        post: {
+          ...item.post,
+          author: {
+            ...author,
+            isVerifiedArtisan:
+              artisanProfile?.verificationStatus ===
+              VerificationStatus.APPROVED,
+          },
+        },
+      };
+    });
   }
 }

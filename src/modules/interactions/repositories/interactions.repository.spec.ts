@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ShareType, VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { BookmarkTargetType } from '../dto/toggle-bookmark.dto';
 import { InteractionsRepository } from './interactions.repository';
@@ -21,6 +22,11 @@ describe('InteractionsRepository', () => {
     },
     postBookmark: {
       findUnique: jest.fn(),
+      create: jest.fn(),
+      delete: jest.fn(),
+    },
+    postShare: {
+      findFirst: jest.fn(),
       create: jest.fn(),
       delete: jest.fn(),
     },
@@ -169,6 +175,95 @@ describe('InteractionsRepository', () => {
         is_liked: true,
         is_bookmarked: true,
       },
+    });
+  });
+
+  it('creates an ACCOUNT share and increments sharesCount atomically', async () => {
+    const createdAt = new Date('2026-12-29T03:00:00.000Z');
+    transaction.post.update.mockResolvedValue({ sharesCount: 4 });
+    transaction.postShare.create.mockResolvedValue({
+      id: 'share-1',
+      postId: 'post-id',
+      shareType: ShareType.ACCOUNT,
+      caption: 'Bài viết rất hữu ích!',
+      createdAt,
+      post: {
+        id: 'post-id',
+        title: 'Trải nghiệm làng gốm',
+        content: 'Nội dung mẫu',
+        isVerified: true,
+        likesCount: 10,
+        commentsCount: 2,
+        sharesCount: 4,
+        publishedAt: createdAt,
+        createdAt,
+        author: {
+          id: 'author-1',
+          fullName: 'Trần Văn Bảy',
+          avatarUrl: null,
+          role: 'ARTISAN',
+          artisanProfile: { verificationStatus: VerificationStatus.APPROVED },
+        },
+        village: null,
+        media: [],
+      },
+    });
+
+    const result = await repository.sharePostToProfile(
+      'user-id',
+      'post-id',
+      'Bài viết rất hữu ích!',
+    );
+
+    expect(transaction.post.update).toHaveBeenCalledWith({
+      where: { id: 'post-id' },
+      data: { sharesCount: { increment: 1 } },
+      select: { sharesCount: true },
+    });
+    expect(transaction.postShare.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          postId: 'post-id',
+          userId: 'user-id',
+          shareType: ShareType.ACCOUNT,
+          caption: 'Bài viết rất hữu ích!',
+        },
+      }),
+    );
+    expect(result).toMatchObject({
+      postId: 'post-id',
+      sharesCount: 4,
+      share: {
+        id: 'share-1',
+        caption: 'Bài viết rất hữu ích!',
+        post: {
+          author: { isVerifiedArtisan: true },
+        },
+      },
+    });
+  });
+
+  it('deletes an owned ACCOUNT share and decrements sharesCount safely', async () => {
+    transaction.postShare.findFirst.mockResolvedValue({
+      id: 'share-1',
+      postId: 'post-id',
+    });
+    transaction.post.findUnique.mockResolvedValue({ sharesCount: 2 });
+
+    await expect(
+      repository.deletePostShare('user-id', 'share-1'),
+    ).resolves.toEqual({
+      deletedShareId: 'share-1',
+      postId: 'post-id',
+      sharesCount: 2,
+    });
+
+    expect(transaction.postShare.delete).toHaveBeenCalledWith({
+      where: { id: 'share-1' },
+    });
+    expect(transaction.post.updateMany).toHaveBeenCalledWith({
+      where: { id: 'post-id', sharesCount: { gt: 0 } },
+      data: { sharesCount: { decrement: 1 } },
     });
   });
 });

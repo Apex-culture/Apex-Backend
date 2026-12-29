@@ -80,6 +80,15 @@ export class UsersController {
     return this.usersService.getMySaved(userId);
   }
 
+  @Get('me/shares')
+  @ApiOperation({
+    summary:
+      'Get posts shared (reposted) onto the current user personal profile',
+  })
+  getMyShares(@CurrentUser('sub') userId: string) {
+    return this.usersService.getMyShares(userId);
+  }
+
   @Get()
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'List users (Admin base endpoint)' })

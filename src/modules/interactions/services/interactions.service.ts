@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { SHARE_CAPTION_MAX_LENGTH } from '../dto/share-post.dto';
 import { BookmarkTargetType } from '../dto/toggle-bookmark.dto';
 import { InteractionsRepository } from '../repositories/interactions.repository';
 
@@ -67,5 +72,51 @@ export class InteractionsService {
     }
 
     return result;
+  }
+
+  async sharePostToProfile(
+    userId: string,
+    postId: string,
+    rawCaption?: string,
+  ) {
+    const caption = rawCaption?.trim() || null;
+    if (caption && caption.length > SHARE_CAPTION_MAX_LENGTH) {
+      throw new BadRequestException(
+        `Lời chia sẻ tối đa ${SHARE_CAPTION_MAX_LENGTH} ký tự.`,
+      );
+    }
+
+    const result = await this.interactionsRepository.sharePostToProfile(
+      userId,
+      postId,
+      caption,
+    );
+    if (!result) {
+      throw new NotFoundException('Bài viết không còn khả dụng để chia sẻ.');
+    }
+
+    return {
+      share: result.share,
+      post_id: result.postId,
+      shares_count: result.sharesCount,
+      sharesCount: result.sharesCount,
+    };
+  }
+
+  async deletePostShare(userId: string, shareId: string) {
+    const result = await this.interactionsRepository.deletePostShare(
+      userId,
+      shareId,
+    );
+    if (!result) {
+      throw new NotFoundException('Không tìm thấy bài chia sẻ của bạn.');
+    }
+
+    return {
+      deletedShareId: result.deletedShareId,
+      post_id: result.postId,
+      shares_count: result.sharesCount,
+      sharesCount: result.sharesCount,
+    };
   }
 }

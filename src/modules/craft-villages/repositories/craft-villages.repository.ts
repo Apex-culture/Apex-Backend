@@ -99,9 +99,11 @@ export class CraftVillagesRepository {
     if (!village) return null;
 
     const { savedByUsers, ...publicVillage } = village;
+    const isBookmarked = Boolean(savedByUsers?.length);
     return {
       ...publicVillage,
-      is_bookmarked: Boolean(savedByUsers?.length),
+      is_bookmarked: isBookmarked,
+      isBookmarked,
     };
   }
 
