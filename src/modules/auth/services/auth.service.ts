@@ -59,9 +59,13 @@ export class AuthService {
       fullName: dto.fullName.trim(),
       phoneNumber: dto.phoneNumber?.trim() || null,
       bio: isArtisanRequest ? dto.artisanTitle?.trim() || null : null,
-      // New artisan applicants receive immediate MEMBER permissions
-      // and are upgraded to ARTISAN once an Admin approves their profile.
+      // Single user role: everyone registers as MEMBER.
+      // Submitting the Artisan verification form sets artisanTickStatus = PENDING
+      // and grants the verified Artisan tick (isVerifiedArtisan = true) once approved by Admin.
       role: UserRole.MEMBER,
+      isVerifiedArtisan: false,
+      artisanTickStatus: isArtisanRequest ? VerificationStatus.PENDING : null,
+      artisanVerifiedAt: null,
       ...(isArtisanRequest
         ? {
             artisanProfile: {
@@ -172,12 +176,25 @@ export class AuthService {
   }
 
   private mapAuthUser(user: UserWithArtisanProfile) {
+    const isVerifiedArtisan =
+      user.isVerifiedArtisan ||
+      user.role === UserRole.ARTISAN ||
+      user.artisanProfile?.verificationStatus === VerificationStatus.APPROVED;
+    const artisanTickStatus =
+      user.artisanTickStatus ??
+      user.artisanProfile?.verificationStatus ??
+      (isVerifiedArtisan ? VerificationStatus.APPROVED : null);
+
     return {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
       phoneNumber: user.phoneNumber ?? null,
       role: user.role,
+      isVerifiedArtisan,
+      artisanTickStatus,
+      artisanVerifiedAt:
+        user.artisanVerifiedAt ?? user.artisanProfile?.verifiedAt ?? null,
       avatarUrl: user.avatarUrl,
       bio: user.bio,
       artisanProfile: user.artisanProfile
@@ -186,8 +203,12 @@ export class AuthService {
             craftName: user.artisanProfile.craftName,
             craftVillageId: user.artisanProfile.craftVillageId,
             craftTypeId: user.artisanProfile.craftTypeId,
+            workshopAddress: user.artisanProfile.workshopAddress,
+            businessLicenseNumber: user.artisanProfile.businessLicenseNumber,
             businessLicenseUrl: user.artisanProfile.businessLicenseUrl,
             verificationStatus: user.artisanProfile.verificationStatus,
+            rejectionReason: user.artisanProfile.rejectionReason,
+            verifiedAt: user.artisanProfile.verifiedAt,
           }
         : null,
     };

@@ -18,6 +18,9 @@ describe('UsersService', () => {
     phoneNumber: '0901234567',
     fullName: 'Nguyễn Ngọc Anh',
     role: UserRole.MEMBER,
+    isVerifiedArtisan: false,
+    artisanTickStatus: null,
+    artisanVerifiedAt: null,
     avatarUrl: null,
     coverUrl: null,
     bio: 'Yêu thích gốm truyền thống',
@@ -51,10 +54,19 @@ describe('UsersService', () => {
   it('should return dynamic artisanLabel from registered craftType or craftName', async () => {
     mockRepo.findProfileById.mockResolvedValue({
       ...baseUser,
-      role: UserRole.ARTISAN,
+      role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: VerificationStatus.APPROVED,
+      artisanVerifiedAt: new Date('2026-12-02T00:00:00.000Z'),
       artisanProfile: {
+        id: 'ap-1',
         verificationStatus: VerificationStatus.APPROVED,
         craftName: 'Gốm Thanh Hà',
+        workshopAddress: null,
+        businessLicenseNumber: null,
+        businessLicenseUrl: null,
+        rejectionReason: null,
+        verifiedAt: new Date('2026-12-02T00:00:00.000Z'),
         craftType: {
           id: 'ct-1',
           name: 'Gốm',
@@ -73,10 +85,19 @@ describe('UsersService', () => {
   it('should format craftName starting with làm into Nghệ nhân làm ...', async () => {
     mockRepo.findProfileById.mockResolvedValue({
       ...baseUser,
-      role: UserRole.ARTISAN,
+      role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: VerificationStatus.APPROVED,
+      artisanVerifiedAt: new Date('2026-12-02T00:00:00.000Z'),
       artisanProfile: {
+        id: 'ap-2',
         verificationStatus: VerificationStatus.APPROVED,
         craftName: 'Làm hương',
+        workshopAddress: null,
+        businessLicenseNumber: null,
+        businessLicenseUrl: null,
+        rejectionReason: null,
+        verifiedAt: new Date('2026-12-02T00:00:00.000Z'),
         craftType: null,
       },
     });

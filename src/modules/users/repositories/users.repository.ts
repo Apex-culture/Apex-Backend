@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PostStatus } from '@prisma/client';
+import { PostStatus, VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { UpdateUserDto } from '../dto/update-user.dto';
 
@@ -12,6 +12,9 @@ const PROFILE_SELECT = {
   phoneNumber: true,
   fullName: true,
   role: true,
+  isVerifiedArtisan: true,
+  artisanTickStatus: true,
+  artisanVerifiedAt: true,
   avatarUrl: true,
   coverUrl: true,
   bio: true,
@@ -19,8 +22,14 @@ const PROFILE_SELECT = {
   createdAt: true,
   artisanProfile: {
     select: {
+      id: true,
       verificationStatus: true,
       craftName: true,
+      workshopAddress: true,
+      businessLicenseNumber: true,
+      businessLicenseUrl: true,
+      rejectionReason: true,
+      verifiedAt: true,
       craftType: {
         select: {
           id: true,
@@ -104,6 +113,63 @@ export class UsersRepository {
           : {}),
       },
       select: PROFILE_SELECT,
+    });
+  }
+
+  async submitArtisanVerification(
+    userId: string,
+    data: {
+      phoneNumber: string;
+      craftName: string;
+      artisanTitle?: string;
+      craftVillageId?: string | null;
+      craftTypeId?: string | null;
+      workshopAddress?: string | null;
+      businessLicenseNumber?: string | null;
+      businessLicenseUrl: string;
+    },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.artisanProfile.upsert({
+        where: { userId },
+        create: {
+          userId,
+          craftName: data.craftName,
+          craftVillageId: data.craftVillageId ?? null,
+          craftTypeId: data.craftTypeId ?? null,
+          workshopAddress: data.workshopAddress ?? null,
+          businessLicenseNumber: data.businessLicenseNumber ?? null,
+          businessLicenseUrl: data.businessLicenseUrl,
+          verificationStatus: VerificationStatus.PENDING,
+          rejectionReason: null,
+          verifiedAt: null,
+          verifiedById: null,
+        },
+        update: {
+          craftName: data.craftName,
+          craftVillageId: data.craftVillageId ?? null,
+          craftTypeId: data.craftTypeId ?? null,
+          workshopAddress: data.workshopAddress ?? null,
+          businessLicenseNumber: data.businessLicenseNumber ?? null,
+          businessLicenseUrl: data.businessLicenseUrl,
+          verificationStatus: VerificationStatus.PENDING,
+          rejectionReason: null,
+          verifiedAt: null,
+          verifiedById: null,
+        },
+      });
+
+      return tx.user.update({
+        where: { id: userId },
+        data: {
+          phoneNumber: data.phoneNumber,
+          ...(data.artisanTitle ? { bio: data.artisanTitle } : {}),
+          isVerifiedArtisan: false,
+          artisanTickStatus: VerificationStatus.PENDING,
+          artisanVerifiedAt: null,
+        },
+        select: PROFILE_SELECT,
+      });
     });
   }
 

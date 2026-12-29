@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PostStatus, UserRole, VerificationStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { RequestArtisanVerificationDto } from '../dto/request-artisan-verification.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
 import { UsersRepository } from '../repositories/users.repository';
 
@@ -36,8 +37,13 @@ export class UsersService {
     user: NonNullable<Awaited<ReturnType<UsersRepository['findProfileById']>>>,
   ) {
     const isVerifiedArtisan =
+      user.isVerifiedArtisan ||
       user.role === UserRole.ARTISAN ||
       user.artisanProfile?.verificationStatus === VerificationStatus.APPROVED;
+    const artisanTickStatus =
+      user.artisanTickStatus ??
+      user.artisanProfile?.verificationStatus ??
+      (isVerifiedArtisan ? VerificationStatus.APPROVED : null);
     const craftTypeName = user.artisanProfile?.craftType?.name ?? null;
     const craftName = user.artisanProfile?.craftName ?? null;
     const artisanLabel = isVerifiedArtisan
@@ -55,11 +61,63 @@ export class UsersService {
       bio: user.bio,
       isActive: user.isActive,
       isVerifiedArtisan,
+      artisanTickStatus,
+      artisanVerifiedAt:
+        user.artisanVerifiedAt ?? user.artisanProfile?.verifiedAt ?? null,
       craftTypeName,
       craftName,
       artisanLabel,
+      artisanProfile: user.artisanProfile
+        ? {
+            id: user.artisanProfile.id,
+            craftName: user.artisanProfile.craftName,
+            workshopAddress: user.artisanProfile.workshopAddress,
+            businessLicenseNumber: user.artisanProfile.businessLicenseNumber,
+            businessLicenseUrl: user.artisanProfile.businessLicenseUrl,
+            verificationStatus: user.artisanProfile.verificationStatus,
+            rejectionReason: user.artisanProfile.rejectionReason,
+            verifiedAt: user.artisanProfile.verifiedAt,
+          }
+        : null,
       createdAt: user.createdAt,
     };
+  }
+
+  async requestArtisanVerification(
+    userId: string,
+    dto: RequestArtisanVerificationDto,
+  ) {
+    const existing = await this.usersRepository.findProfileById(userId);
+    if (!existing) {
+      throw new NotFoundException('Không tìm thấy hồ sơ người dùng.');
+    }
+
+    if (
+      existing.isVerifiedArtisan ||
+      existing.artisanTickStatus === VerificationStatus.APPROVED ||
+      existing.artisanProfile?.verificationStatus ===
+        VerificationStatus.APPROVED
+    ) {
+      throw new ConflictException(
+        'Tài khoản của bạn đã được xác thực tick Nghệ nhân.',
+      );
+    }
+
+    const updated = await this.usersRepository.submitArtisanVerification(
+      userId,
+      {
+        phoneNumber: dto.phoneNumber.trim(),
+        craftName: dto.craftVillageType.trim(),
+        artisanTitle: dto.artisanTitle?.trim(),
+        craftVillageId: dto.craftVillageId ?? null,
+        craftTypeId: dto.craftTypeId ?? null,
+        workshopAddress: dto.workshopAddress?.trim() || null,
+        businessLicenseNumber: dto.businessLicenseNumber?.trim() || null,
+        businessLicenseUrl: dto.businessLicenseUrl.trim(),
+      },
+    );
+
+    return this.formatProfile(updated);
   }
 
   async getMyProfile(userId: string) {
