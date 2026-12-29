@@ -1,7 +1,54 @@
 import { Injectable } from '@nestjs/common';
-import { PostStatus, VerificationStatus, VillageStatus } from '@prisma/client';
+import {
+  PostStatus,
+  ShareType,
+  VerificationStatus,
+  VillageStatus,
+} from '@prisma/client';
 import { BookmarkTargetType } from '../dto/toggle-bookmark.dto';
 import { PrismaService } from '../../../database/prisma.service';
+
+const SHARED_POST_SELECT = {
+  id: true,
+  title: true,
+  content: true,
+  isVerified: true,
+  likesCount: true,
+  commentsCount: true,
+  sharesCount: true,
+  publishedAt: true,
+  createdAt: true,
+  author: {
+    select: {
+      id: true,
+      fullName: true,
+      avatarUrl: true,
+      role: true,
+      artisanProfile: {
+        select: { verificationStatus: true },
+      },
+    },
+  },
+  village: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      province: true,
+      region: true,
+    },
+  },
+  media: {
+    orderBy: { sortOrder: 'asc' as const },
+    select: {
+      id: true,
+      mediaType: true,
+      url: true,
+      caption: true,
+      sortOrder: true,
+    },
+  },
+} as const;
 
 @Injectable()
 export class InteractionsRepository {
@@ -294,5 +341,98 @@ export class InteractionsRepository {
       data: { userId, villageId },
     });
     return { villageId, isSaved: true };
+  }
+
+  sharePostToProfile(userId: string, postId: string, caption?: string | null) {
+    return this.prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw<{ id: string }[]>`
+        SELECT id FROM posts WHERE id = ${postId}::uuid FOR UPDATE
+      `;
+      const post = await transaction.post.findFirst({
+        where: {
+          id: postId,
+          status: PostStatus.PUBLISHED,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      if (!post) return null;
+
+      const updatedPost = await transaction.post.update({
+        where: { id: postId },
+        data: { sharesCount: { increment: 1 } },
+        select: { sharesCount: true },
+      });
+
+      const createdShare = await transaction.postShare.create({
+        data: {
+          postId,
+          userId,
+          shareType: ShareType.ACCOUNT,
+          caption: caption || null,
+        },
+        include: {
+          post: {
+            select: SHARED_POST_SELECT,
+          },
+        },
+      });
+
+      const { artisanProfile, ...author } = createdShare.post.author;
+      return {
+        share: {
+          id: createdShare.id,
+          postId: createdShare.postId,
+          shareType: createdShare.shareType,
+          caption: createdShare.caption,
+          createdAt: createdShare.createdAt,
+          post: {
+            ...createdShare.post,
+            sharesCount: updatedPost.sharesCount,
+            shares_count: updatedPost.sharesCount,
+            likes_count: createdShare.post.likesCount,
+            comments_count: createdShare.post.commentsCount,
+            author: {
+              ...author,
+              isVerifiedArtisan:
+                artisanProfile?.verificationStatus ===
+                VerificationStatus.APPROVED,
+            },
+          },
+        },
+        postId,
+        sharesCount: updatedPost.sharesCount,
+      };
+    });
+  }
+
+  deletePostShare(userId: string, shareId: string) {
+    return this.prisma.$transaction(async (transaction) => {
+      const existing = await transaction.postShare.findFirst({
+        where: {
+          id: shareId,
+          userId,
+          shareType: ShareType.ACCOUNT,
+        },
+        select: { id: true, postId: true },
+      });
+      if (!existing) return null;
+
+      await transaction.postShare.delete({ where: { id: existing.id } });
+      await transaction.post.updateMany({
+        where: { id: existing.postId, sharesCount: { gt: 0 } },
+        data: { sharesCount: { decrement: 1 } },
+      });
+      const updatedPost = await transaction.post.findUnique({
+        where: { id: existing.postId },
+        select: { sharesCount: true },
+      });
+
+      return {
+        deletedShareId: existing.id,
+        postId: existing.postId,
+        sharesCount: updatedPost?.sharesCount ?? 0,
+      };
+    });
   }
 }

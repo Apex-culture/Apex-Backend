@@ -136,4 +136,8 @@ export class UsersService {
   async getMySaved(userId: string) {
     return this.usersRepository.findMySaved(userId);
   }
+
+  async getMyShares(userId: string) {
+    return this.usersRepository.findMyShares(userId);
+  }
 }

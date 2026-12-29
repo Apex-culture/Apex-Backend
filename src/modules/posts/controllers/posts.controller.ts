@@ -37,6 +37,7 @@ import { JwtPayload } from '../../../common/interfaces/api-response.interface';
 import { CreatePostCommentDto } from '../../comments/dto/create-comment.dto';
 import { GetCommentsQueryDto } from '../../comments/dto/get-comments-query.dto';
 import { CommentsService } from '../../comments/services/comments.service';
+import { SharePostDto } from '../../interactions/dto/share-post.dto';
 import { InteractionsService } from '../../interactions/services/interactions.service';
 import { CreatePostDto } from '../dto/create-post.dto';
 import { UpdatePostDto } from '../dto/update-post.dto';
@@ -209,6 +210,20 @@ export class PostsController {
     return this.postsService.updatePost(userId, postId, dto);
   }
 
+  @Delete('shares/:shareId')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Remove a post share/repost from current user personal profile',
+  })
+  deletePostShare(
+    @CurrentUser() user: JwtPayload,
+    @Param('shareId', ParseUUIDPipe) shareId: string,
+  ) {
+    return this.interactionsService.deletePostShare(user.sub, shareId);
+  }
+
   @Delete(':postId')
   @ApiBearerAuth()
   @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
@@ -266,6 +281,26 @@ export class PostsController {
     @Param('postId', ParseUUIDPipe) postId: string,
   ) {
     return this.interactionsService.togglePostLike(user.sub, postId);
+  }
+
+  @Post(':postId/share')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @ApiOperation({
+    summary:
+      'Share (repost) a published post onto the current user personal profile',
+  })
+  sharePostToProfile(
+    @CurrentUser() user: JwtPayload,
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Body() dto: SharePostDto,
+  ) {
+    return this.interactionsService.sharePostToProfile(
+      user.sub,
+      postId,
+      dto?.caption,
+    );
   }
 
   @OptionalAuth()
