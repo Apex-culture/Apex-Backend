@@ -45,6 +45,7 @@ export class CommentsController {
       query.page,
       query.limit,
       user?.sub,
+      query.sort,
     );
   }
 

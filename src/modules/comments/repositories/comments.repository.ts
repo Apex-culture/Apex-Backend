@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PostStatus, VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
+import type { CommentSortOrder } from '../dto/get-comments-query.dto';
 
 const COMMENT_AUTHOR_SELECT = {
   id: true,
@@ -31,6 +32,8 @@ export interface MappedComment {
     role: string;
     isVerifiedArtisan: boolean;
   };
+  replies: MappedComment[];
+  repliesCount: number;
 }
 
 interface RawCommentWithRelations {
@@ -50,6 +53,7 @@ interface RawCommentWithRelations {
     artisanProfile: { verificationStatus: VerificationStatus } | null;
   };
   reports?: { id: string }[];
+  replies?: RawCommentWithRelations[];
 }
 
 function mapComment(
@@ -57,6 +61,9 @@ function mapComment(
   viewerUserId?: string,
 ): MappedComment {
   const { artisanProfile, ...author } = comment.author;
+  const mappedReplies = (comment.replies ?? []).map((reply) =>
+    mapComment(reply, viewerUserId),
+  );
   return {
     id: comment.id,
     postId: comment.postId,
@@ -75,6 +82,8 @@ function mapComment(
       isVerifiedArtisan:
         artisanProfile?.verificationStatus === VerificationStatus.APPROVED,
     },
+    replies: mappedReplies,
+    repliesCount: mappedReplies.length,
   };
 }
 
@@ -105,37 +114,57 @@ export class CommentsRepository {
     page: number,
     limit: number,
     viewerUserId?: string,
+    sort: CommentSortOrder = 'newest',
   ) {
     const post = await this.findPublishedPostById(postId);
     if (!post) {
       return null;
     }
 
-    const where = {
+    const activeWhere = {
       postId,
       deletedAt: null,
       isHidden: false,
     };
 
-    const [rows, total] = await Promise.all([
+    const topLevelWhere = {
+      ...activeWhere,
+      parentId: null,
+    };
+
+    const reportInclude = viewerUserId
+      ? {
+          reports: {
+            where: { reporterId: viewerUserId },
+            select: { id: true },
+          },
+        }
+      : {};
+
+    const [rows, topLevelTotal, total] = await Promise.all([
       this.prisma.comment.findMany({
-        where,
+        where: topLevelWhere,
         include: {
           author: { select: COMMENT_AUTHOR_SELECT },
-          ...(viewerUserId
-            ? {
-                reports: {
-                  where: { reporterId: viewerUserId },
-                  select: { id: true },
-                },
-              }
-            : {}),
+          ...reportInclude,
+          replies: {
+            where: {
+              deletedAt: null,
+              isHidden: false,
+            },
+            include: {
+              author: { select: COMMENT_AUTHOR_SELECT },
+              ...reportInclude,
+            },
+            orderBy: { createdAt: 'asc' },
+          },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: sort === 'oldest' ? 'asc' : 'desc' },
         skip: (page - 1) * limit,
         take: limit,
       }),
-      this.prisma.comment.count({ where }),
+      this.prisma.comment.count({ where: topLevelWhere }),
+      this.prisma.comment.count({ where: activeWhere }),
     ]);
 
     return {
@@ -144,7 +173,8 @@ export class CommentsRepository {
         page,
         limit,
         total,
-        hasMore: page * limit < total,
+        topLevelTotal,
+        hasMore: page * limit < topLevelTotal,
       },
     };
   }
@@ -172,6 +202,7 @@ export class CommentsRepository {
         return null;
       }
 
+      let resolvedParentId: string | null = null;
       if (parentId) {
         const parent = await transaction.comment.findFirst({
           where: {
@@ -180,18 +211,19 @@ export class CommentsRepository {
             deletedAt: null,
             isHidden: false,
           },
-          select: { id: true },
+          select: { id: true, parentId: true },
         });
         if (!parent) {
           return { invalidParent: true as const };
         }
+        resolvedParentId = parent.parentId ?? parent.id;
       }
 
       const created = await transaction.comment.create({
         data: {
           postId,
           authorId,
-          parentId: parentId ?? null,
+          parentId: resolvedParentId,
           content,
           isEdited: false,
         },
@@ -266,13 +298,14 @@ export class CommentsRepository {
         SELECT id FROM posts WHERE id = ${postId}::uuid FOR UPDATE
       `;
 
+      const now = new Date();
       const deleted = await transaction.comment.updateMany({
         where: {
           id: commentId,
           deletedAt: null,
         },
         data: {
-          deletedAt: new Date(),
+          deletedAt: now,
         },
       });
 
@@ -280,25 +313,37 @@ export class CommentsRepository {
         return null;
       }
 
-      await transaction.post.updateMany({
+      const deletedReplies = await transaction.comment.updateMany({
         where: {
-          id: postId,
-          commentsCount: { gt: 0 },
+          parentId: commentId,
+          deletedAt: null,
         },
         data: {
-          commentsCount: { decrement: 1 },
+          deletedAt: now,
         },
       });
 
-      const updatedPost = await transaction.post.findUnique({
+      const totalRemoved = deleted.count + deletedReplies.count;
+      const currentPost = await transaction.post.findUnique({
         where: { id: postId },
         select: { commentsCount: true },
+      });
+      const nextCount = Math.max(
+        0,
+        (currentPost?.commentsCount ?? 0) - totalRemoved,
+      );
+
+      await transaction.post.update({
+        where: { id: postId },
+        data: {
+          commentsCount: nextCount,
+        },
       });
 
       return {
         deletedCommentId: commentId,
         postId,
-        commentsCount: updatedPost?.commentsCount ?? 0,
+        commentsCount: nextCount,
       };
     });
   }

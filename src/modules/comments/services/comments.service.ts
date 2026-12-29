@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PostStatus, UserRole } from '@prisma/client';
 import { COMMENT_MAX_LENGTH } from '../dto/create-comment.dto';
+import type { CommentSortOrder } from '../dto/get-comments-query.dto';
 import { CommentsRepository } from '../repositories/comments.repository';
 
 @Injectable()
@@ -38,12 +39,14 @@ export class CommentsService {
     page = 1,
     limit = 20,
     viewerUserId?: string,
+    sort: CommentSortOrder = 'newest',
   ) {
     const result = await this.commentsRepository.findByPostIdPaginated(
       postId,
       page,
       limit,
       viewerUserId,
+      sort,
     );
     if (!result) {
       throw new NotFoundException('Bài viết không còn khả dụng.');
