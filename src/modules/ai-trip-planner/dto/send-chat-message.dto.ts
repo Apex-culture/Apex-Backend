@@ -3,8 +3,10 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -20,6 +22,34 @@ export class TripIntakeDto {
   @IsString()
   @MaxLength(120)
   departureLocation?: string;
+
+  @ApiPropertyOptional({ example: 16.0544 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  departureLat?: number;
+
+  @ApiPropertyOptional({ example: 108.2022 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  departureLng?: number;
+
+  @ApiPropertyOptional({ example: ['Quảng Nam', 'Đà Nẵng'] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  destinationProvinces?: string[];
+
+  @ApiPropertyOptional({ example: 2 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  durationDays?: number;
 
   @ApiPropertyOptional({ example: '08:00 (Ngày 1)' })
   @IsOptional()
@@ -52,6 +82,25 @@ export class TripIntakeDto {
   @IsString()
   @MaxLength(80)
   transportMode?: string;
+
+  @ApiPropertyOptional({ example: 'Máy bay' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  intercityTransport?: string;
+
+  @ApiPropertyOptional({ example: 'Thuê xe máy' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  localTransport?: string;
+
+  @ApiPropertyOptional({
+    enum: ['shorten_days', 'budget_optimize', 'show_deficit'],
+  })
+  @IsOptional()
+  @IsIn(['shorten_days', 'budget_optimize', 'show_deficit'])
+  budgetStrategy?: 'shorten_days' | 'budget_optimize' | 'show_deficit';
 
   @ApiPropertyOptional({ example: 'Ẩm thực địa phương, quán bình dân' })
   @IsOptional()

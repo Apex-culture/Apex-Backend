@@ -63,6 +63,8 @@ describe('AiTripPlannerService (AV-21)', () => {
     repository = {
       findSessionsByUser: jest.fn(),
       findActiveVillagesForChat: jest.fn().mockResolvedValue(SAMPLE_VILLAGES),
+      findRecentItinerariesByUser: jest.fn().mockResolvedValue([]),
+      createPlannedItinerary: jest.fn().mockResolvedValue({ id: 'trip-123' }),
     } as unknown as jest.Mocked<AiTripPlannerRepository>;
 
     configService = {
@@ -85,10 +87,9 @@ describe('AiTripPlannerService (AV-21)', () => {
 
     expect(result.matched).toBe(true);
     expect(result.mode).toBe('mock');
-    expect(result.itinerary).toHaveLength(3);
-    expect(result.itinerary[0].period).toBe('morning');
-    expect(result.itinerary[1].period).toBe('noon');
-    expect(result.itinerary[2].period).toBe('afternoon');
+    expect(result.itinerary.length).toBeGreaterThanOrEqual(3);
+    expect(result.itinerary.some((s) => s.slotType === 'travel')).toBe(true);
+    expect(result.itinerary.some((s) => s.slotType === 'visit')).toBe(true);
     expect(result.villages[0].slug).toBe('lang-chieu-dinh-yen');
     expect(result.preferences.budgetText).toBe('300k');
   });
@@ -169,7 +170,96 @@ describe('AiTripPlannerService (AV-21)', () => {
     expect(result.itinerary[0].timeRange).toContain('07:30');
     expect(result.itinerary[0].activity).toContain('Ô tô');
     expect(result.itinerary[0].activity).toContain('3 người');
-    expect(result.itinerary[1].activity).toContain('Đặc sản địa phương');
-    expect(result.itinerary[2].activity).toContain('Phố cổ Hội An');
+    expect(result.itinerary.some((s) => s.activity.includes('Đặc sản địa phương'))).toBe(true);
+    expect(result.itinerary.some((s) => s.activity.includes('Phố cổ Hội An'))).toBe(true);
+  });
+
+  it('filters by destinationProvinces, reads past trips, and inserts planned itinerary for authenticated user', async () => {
+    repository.findRecentItinerariesByUser.mockResolvedValue([
+      {
+        id: 'old-trip-1',
+        title: 'Chuyến đi Đồng Tháp cũ',
+        region: Region.SOUTH,
+        durationDays: 1,
+        estimatedBudget: null,
+        destinationProvinces: ['Đồng Tháp'],
+        selectedVillageIds: [SAMPLE_VILLAGES[0].id],
+        intercityTransport: null,
+        localTransport: null,
+        createdAt: new Date(),
+      },
+    ]);
+
+    const result = await service.chat(
+      {
+        content: 'Lên lịch trình đi Quảng Nam',
+        intake: {
+          departureLocation: 'TP.HCM',
+          departureLat: 10.7769,
+          departureLng: 106.7009,
+          destinationProvinces: ['Quảng Nam'],
+          intercityTransport: 'Máy bay',
+          localTransport: 'Thuê xe máy',
+          durationDays: 2,
+          participantsCount: 2,
+          budget: '8 triệu',
+        },
+      },
+      'user-uuid-1',
+    );
+
+    expect(result.matched).toBe(true);
+    expect(result.villages.some((v) => v.province === 'Quảng Nam')).toBe(true);
+    expect(result.savedTripId).toBe('trip-123');
+    expect(repository.findRecentItinerariesByUser).toHaveBeenCalledWith(
+      'user-uuid-1',
+    );
+    expect(repository.createPlannedItinerary).toHaveBeenCalledTimes(1);
+    expect(result.itinerary[0].activity).toContain('Máy bay');
+    expect(result.itinerary[0].activity).toContain('Thuê xe máy');
+  });
+
+  it('detects insufficient budget for long trips and applies budgetStrategy', async () => {
+    const result = await service.chat({
+      content: 'Đi dài ngày tiết kiệm',
+      intake: {
+        departureLocation: 'TP.HCM',
+        destinationProvinces: ['Quảng Nam'],
+        intercityTransport: 'Máy bay',
+        localTransport: 'Taxi / Grab',
+        durationDays: 5,
+        participantsCount: 2,
+        budget: '1.500.000đ',
+        budgetStrategy: 'budget_optimize',
+      },
+    });
+
+    expect(result.matched).toBe(true);
+    expect(result.budgetWarning?.isInsufficient).toBe(true);
+    expect(result.budgetWarning?.deficitVnd).toBeGreaterThan(0);
+    expect(result.budgetWarning?.costSavingTips.length).toBeGreaterThan(0);
+    expect(result.itinerary.some((s) => s.day === 5)).toBe(true);
+    expect(result.itinerary.some((s) => s.slotType === 'checkin')).toBe(true);
+  });
+
+  it('returns on-demand hotel and restaurant suggestions with reference price ranges', async () => {
+    const hotels = await service.suggestNearbyPlaces({
+      type: 'hotel',
+      province: 'Quảng Nam',
+      villageName: 'Làng mộc Kim Bồng',
+      budget: '500.000đ',
+    });
+    expect(hotels.type).toBe('hotel');
+    expect(hotels.items.length).toBeGreaterThan(0);
+    expect(hotels.items[0].priceRange).toContain('tham khảo');
+
+    const restaurants = await service.suggestNearbyPlaces({
+      type: 'restaurant',
+      province: 'Đồng Tháp',
+      villageName: 'Làng chiếu Định Yên',
+    });
+    expect(restaurants.type).toBe('restaurant');
+    expect(restaurants.items.length).toBeGreaterThan(0);
+    expect(restaurants.items[0].priceRange).toContain('tham khảo');
   });
 });
