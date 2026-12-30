@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Region } from '@prisma/client';
+import { Prisma, Region } from '@prisma/client';
+import { NearbyPlacesDto } from '../dto/nearby-places.dto';
 import { SendChatMessageDto, TripIntakeDto } from '../dto/send-chat-message.dto';
 import { AiTripPlannerRepository } from '../repositories/ai-trip-planner.repository';
 
@@ -19,6 +20,8 @@ export interface ChatVillageRef {
   province: string;
   region: Region;
   address: string;
+  latitude: number | null;
+  longitude: number | null;
   openingHours: string | null;
   visitDurationMinutes: number | null;
   estimatedCost: string | number | null;
@@ -32,6 +35,34 @@ export interface RouteStopRef {
   distanceFromPrevKm: number | null;
 }
 
+export interface BudgetWarningRef {
+  isInsufficient: boolean;
+  estimatedMinVnd: number;
+  userBudgetVnd: number | null;
+  deficitVnd: number;
+  suggestedDays: number;
+  message: string;
+  costSavingTips: string[];
+}
+
+export interface NearbyPlaceItem {
+  id: string;
+  type: 'hotel' | 'restaurant';
+  name: string;
+  address: string;
+  distanceText: string;
+  priceRange: string;
+  highlight: string;
+}
+
+export interface NearbyPlacesResponse {
+  type: 'hotel' | 'restaurant';
+  province: string;
+  villageName: string | null;
+  mode: 'gemini' | 'mock';
+  items: NearbyPlaceItem[];
+}
+
 export interface AiChatResponse {
   reply: string;
   mode: 'gemini' | 'mock';
@@ -41,12 +72,16 @@ export interface AiChatResponse {
   suggestedVillages: ChatVillageRef[];
   routeOrder: RouteStopRef[];
   routeSummary: string;
+  budgetWarning?: BudgetWarningRef | null;
+  savedTripId?: string | null;
   preferences: {
     region: Region | null;
     durationLabel: string;
     budgetText: string | null;
     departureLocation?: string | null;
     transportMode?: string | null;
+    intercityTransport?: string | null;
+    localTransport?: string | null;
     participantsCount?: number | null;
   };
 }
@@ -122,6 +157,8 @@ function optimizeVillageRouteOrder(
   villages: DbVillage[],
   anchorVillageId?: string,
   departureLocation?: string | null,
+  departureLat?: number | null,
+  departureLng?: number | null,
 ): { ordered: DbVillage[]; routeOrder: RouteStopRef[]; routeSummary: string } {
   if (villages.length === 0) {
     return { ordered: [], routeOrder: [], routeSummary: '' };
@@ -129,7 +166,13 @@ function optimizeVillageRouteOrder(
 
   const remaining = [...villages];
   const ordered: DbVillage[] = [];
-  const departureCoords = resolveDepartureCoords(departureLocation);
+  const departureCoords =
+    typeof departureLat === 'number' &&
+    typeof departureLng === 'number' &&
+    Number.isFinite(departureLat) &&
+    Number.isFinite(departureLng)
+      ? { lat: departureLat, lng: departureLng }
+      : resolveDepartureCoords(departureLocation);
 
   // Pick starting stop: nearest to departure if coords known, else anchorVillageId, else first
   let startIdx = 0;
@@ -227,6 +270,8 @@ function toVillageRef(v: DbVillage): ChatVillageRef {
     province: v.province,
     region: v.region,
     address: v.address,
+    latitude: toCoordNumber((v as { latitude?: unknown }).latitude),
+    longitude: toCoordNumber((v as { longitude?: unknown }).longitude),
     openingHours: v.openingHours ?? null,
     visitDurationMinutes: v.visitDurationMinutes ?? null,
     estimatedCost:
@@ -290,20 +335,140 @@ function formatCost(cost: string | number | null): string {
   return `~${num.toLocaleString('vi-VN')}đ / người (tham khảo)`;
 }
 
+function parseBudgetVnd(budgetText?: string | null): number | null {
+  if (!budgetText) return null;
+  const norm = normalizeVi(budgetText);
+  const match = norm.match(/(\d+(?:[.,]\d+)?)/);
+  if (!match) return null;
+  const rawNum = Number(match[1].replace(/,/g, '.'));
+  if (!Number.isFinite(rawNum) || rawNum <= 0) return null;
+  if (norm.includes('trieu') || norm.includes('tr')) {
+    return Math.round(rawNum * 1_000_000);
+  }
+  if (norm.includes('nghin') || norm.includes('ngan') || norm.includes('k')) {
+    return Math.round(rawNum * 1_000);
+  }
+  const digitsOnly = budgetText.replace(/[^\d]/g, '');
+  const parsedInt = Number(digitsOnly);
+  if (Number.isFinite(parsedInt) && parsedInt >= 10000) {
+    return parsedInt;
+  }
+  return Math.round(rawNum * (rawNum < 100 ? 1_000_000 : 1_000));
+}
+
+function inferDurationDays(
+  intake: TripIntakeDto | undefined,
+  durationLabel: string,
+): number {
+  if (intake?.durationDays && intake.durationDays >= 1) {
+    return intake.durationDays;
+  }
+  const match = durationLabel.match(/(\d+)\s*ngày/i);
+  if (match) {
+    const days = Number(match[1]);
+    if (Number.isFinite(days) && days >= 1) return days;
+  }
+  return 1;
+}
+
+function analyzeBudgetFeasibility(
+  intake: TripIntakeDto | undefined,
+  durationLabel: string,
+  budgetText: string | null,
+  villages: DbVillage[],
+): BudgetWarningRef | null {
+  const userBudgetVnd = parseBudgetVnd(budgetText);
+  if (!userBudgetVnd) return null;
+
+  const days = inferDurationDays(intake, durationLabel);
+  const participants = Math.max(1, intake?.participantsCount ?? 1);
+  const dailyMinPerPerson = 450_000;
+  const intercityNorm = normalizeVi(intake?.intercityTransport ?? '');
+  const intercityPerPerson = intercityNorm.includes('may bay')
+    ? 2_200_000
+    : intercityNorm.includes('tau')
+      ? 900_000
+      : intercityNorm.includes('xe khach')
+        ? 500_000
+        : 0;
+  const villagesCostPerPerson = villages.reduce(
+    (sum, v) => sum + (v.estimatedCost ? Number(v.estimatedCost) : 100_000),
+    0,
+  );
+
+  const estimatedMinVnd =
+    (days * dailyMinPerPerson + intercityPerPerson + villagesCostPerPerson) *
+    participants;
+
+  if (userBudgetVnd >= estimatedMinVnd) return null;
+
+  const deficitVnd = estimatedMinVnd - userBudgetVnd;
+  const affordableDays = Math.max(
+    1,
+    Math.floor(
+      (userBudgetVnd / participants - intercityPerPerson - villagesCostPerPerson) /
+        dailyMinPerPerson,
+    ),
+  );
+
+  const costSavingTips: string[] = [];
+  if (intercityNorm.includes('may bay')) {
+    costSavingTips.push(
+      'Đổi từ Máy bay sang Tàu hỏa hoặc Xe khách giường nằm (giảm ~1.200.000đ – 1.700.000đ/người).',
+    );
+  }
+  const localNorm = normalizeVi(
+    intake?.localTransport ?? intake?.transportMode ?? '',
+  );
+  if (localNorm.includes('taxi') || localNorm.includes('grab') || localNorm.includes('o to')) {
+    costSavingTips.push(
+      'Thuê xe máy (~120.000đ/ngày) hoặc đi xe buýt thay vì Taxi/Grab (tiết kiệm ~250.000đ – 400.000đ/ngày).',
+    );
+  }
+  costSavingTips.push(
+    'Chọn nhà nghỉ/homestay bình dân (250.000đ – 380.000đ/đêm) thay vì khách sạn cao cấp.',
+    'Ưu tiên quán cơm bình dân, chợ địa phương (35.000đ – 60.000đ/phần) và các làng nghề miễn phí vé vào cửa.',
+  );
+
+  return {
+    isInsufficient: true,
+    estimatedMinVnd,
+    userBudgetVnd,
+    deficitVnd,
+    suggestedDays: Math.min(days, affordableDays),
+    message: `Ngân sách ${userBudgetVnd.toLocaleString('vi-VN')}đ cho ${days} ngày (${participants} người) hiện thấp hơn mức tối thiểu ước tính (~${estimatedMinVnd.toLocaleString('vi-VN')}đ, thiếu ~${deficitVnd.toLocaleString('vi-VN')}đ).`,
+    costSavingTips,
+  };
+}
+
 function buildMockItinerary(
   orderedVillages: DbVillage[],
   routeSummary: string,
   durationLabel: string,
   budgetText: string | null,
   intake?: TripIntakeDto,
+  budgetWarning?: BudgetWarningRef | null,
 ): { reply: string; itinerary: ItinerarySlot[] } {
   const primary = orderedVillages[0];
   const secondary = orderedVillages[1];
   const primaryExp = primary.experiences[0]?.title;
   const secondaryExp = secondary?.experiences[0]?.title;
 
+  const transportSummary = [
+    intake?.intercityTransport
+      ? `chặng đến: ${intake.intercityTransport}`
+      : null,
+    intake?.localTransport
+      ? `tại chỗ: ${intake.localTransport}`
+      : intake?.transportMode
+        ? intake.transportMode
+        : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
   const departText = intake?.departureLocation
-    ? `Xuất phát từ ${intake.departureLocation}${intake.transportMode ? ` bằng ${intake.transportMode}` : ''} tới `
+    ? `Xuất phát từ ${intake.departureLocation}${transportSummary ? ` (${transportSummary})` : ''} tới `
     : 'Di chuyển tới ';
   const groupText = intake?.participantsCount
     ? ` (${intake.participantsCount} người)`
@@ -321,6 +486,18 @@ function buildMockItinerary(
     intake?.desiredPlaces && intake.desiredPlaces.length > 0
       ? ` Kết hợp ghé: ${intake.desiredPlaces.join(', ')} trên cùng tuyến.`
       : '';
+
+  let strategyNote = '';
+  if (budgetWarning?.isInsufficient) {
+    if (intake?.budgetStrategy === 'shorten_days') {
+      strategyNote = ` Đã điều chỉnh gợi ý rút gọn còn ${budgetWarning.suggestedDays} ngày để vừa ngân sách ${budgetText ?? ''}.`;
+    } else if (intake?.budgetStrategy === 'budget_optimize') {
+      strategyNote =
+        ' Đã chuyển sang phương án tiết kiệm tối đa (xe khách/xe máy, quán bình dân, ưu tiên làng nghề miễn phí).';
+    } else {
+      strategyNote = ` Lưu ý: ${budgetWarning.message}`;
+    }
+  }
 
   const itinerary: ItinerarySlot[] = [
     {
@@ -348,7 +525,7 @@ function buildMockItinerary(
   ];
 
   const names = orderedVillages.map((v) => v.name).join(' và ');
-  const reply = `Mình đã tối ưu lộ trình ${durationLabel.toLowerCase()} theo tuyến: ${routeSummary || names}${budgetText ? ` (ngân sách tham khảo: ${budgetText})` : ''}. Lịch trình sắp xếp thuận chiều di chuyển để hạn chế đi vòng.`;
+  const reply = `Mình đã tối ưu lộ trình ${durationLabel.toLowerCase()} theo tuyến: ${routeSummary || names}${budgetText ? ` (ngân sách tham khảo: ${budgetText})` : ''}. Lịch trình sắp xếp thuận chiều di chuyển để hạn chế đi vòng.${strategyNote}`;
 
   return { reply, itinerary };
 }
@@ -366,13 +543,17 @@ export class AiTripPlannerService {
     return this.aiTripPlannerRepository.findSessionsByUser(userId);
   }
 
-  async chat(dto: SendChatMessageDto): Promise<AiChatResponse> {
+  async chat(
+    dto: SendChatMessageDto,
+    userId?: string,
+  ): Promise<AiChatResponse> {
     const prompt = dto.content.trim();
     const intake = dto.intake;
     const normalizedPrompt = normalizeVi(
       [
         prompt,
         intake?.departureLocation ?? '',
+        ...(intake?.destinationProvinces ?? []),
         ...(intake?.desiredPlaces ?? []),
       ].join(' '),
     );
@@ -385,6 +566,15 @@ export class AiTripPlannerService {
 
     const activeVillages =
       await this.aiTripPlannerRepository.findActiveVillagesForChat();
+
+    const pastTrips = userId
+      ? await this.aiTripPlannerRepository
+          .findRecentItinerariesByUser(userId)
+          .catch(() => [])
+      : [];
+    const pastVillageIds = new Set(
+      pastTrips.flatMap((t) => t.selectedVillageIds ?? []),
+    );
 
     if (activeVillages.length === 0) {
       return {
@@ -436,6 +626,36 @@ export class AiTripPlannerService {
 
     let matchedVillages = Array.from(selectedById.values());
 
+    if (
+      matchedVillages.length === 0 &&
+      intake?.destinationProvinces &&
+      intake.destinationProvinces.length > 0
+    ) {
+      const targetProvinces = new Set(
+        intake.destinationProvinces.map((p) => normalizeVi(p)),
+      );
+      matchedVillages = activeVillages
+        .filter((v) => {
+          const normProv = normalizeVi(v.province);
+          return (
+            Array.from(targetProvinces).some(
+              (tp) => normProv.includes(tp) || tp.includes(normProv),
+            ) && !pastVillageIds.has(v.id)
+          );
+        })
+        .slice(0, 4);
+      if (matchedVillages.length === 0) {
+        matchedVillages = activeVillages
+          .filter((v) => {
+            const normProv = normalizeVi(v.province);
+            return Array.from(targetProvinces).some(
+              (tp) => normProv.includes(tp) || tp.includes(normProv),
+            );
+          })
+          .slice(0, 4);
+      }
+    }
+
     if (matchedVillages.length === 0 && region) {
       matchedVillages = activeVillages
         .filter((v) => v.region === region)
@@ -482,6 +702,15 @@ export class AiTripPlannerService {
       matchedVillages,
       dto.villageId,
       intake?.departureLocation,
+      intake?.departureLat,
+      intake?.departureLng,
+    );
+
+    const budgetWarning = analyzeBudgetFeasibility(
+      intake,
+      durationLabel,
+      budgetText,
+      ordered,
     );
 
     const mockResult = buildMockItinerary(
@@ -490,6 +719,7 @@ export class AiTripPlannerService {
       durationLabel,
       budgetText,
       intake,
+      budgetWarning,
     );
 
     const apiKey = this.configService.get<string>('ai.geminiApiKey') || '';
@@ -506,6 +736,8 @@ export class AiTripPlannerService {
         durationLabel,
         budgetText,
         intake,
+        budgetWarning,
+        pastTrips.map((t) => t.title),
       );
       if (geminiResult) {
         reply = geminiResult.reply;
@@ -513,6 +745,50 @@ export class AiTripPlannerService {
           itinerary = geminiResult.itinerary;
         }
         mode = 'gemini';
+      }
+    }
+
+    let savedTripId: string | null = null;
+    if (userId && ordered.length > 0) {
+      try {
+        const created =
+          await this.aiTripPlannerRepository.createPlannedItinerary({
+            userId,
+            title: `Lộ trình ${ordered.map((v) => v.name).slice(0, 2).join(' & ')}`,
+            description: reply,
+            region: region ?? ordered[0].region,
+            durationDays: inferDurationDays(intake, durationLabel),
+            estimatedBudget: parseBudgetVnd(budgetText),
+            departureAddress: intake?.departureLocation ?? null,
+            departureLat: intake?.departureLat ?? null,
+            departureLng: intake?.departureLng ?? null,
+            destinationProvinces:
+              intake?.destinationProvinces ??
+              Array.from(new Set(ordered.map((v) => v.province))),
+            selectedVillageIds: ordered.map((v) => v.id),
+            intercityTransport: intake?.intercityTransport ?? null,
+            localTransport:
+              intake?.localTransport ?? intake?.transportMode ?? null,
+            participantsCount: intake?.participantsCount ?? null,
+            budgetStrategy: intake?.budgetStrategy ?? null,
+            aiAnalysis: reply,
+            scheduleData: {
+              days: [
+                {
+                  day: 1,
+                  title: durationLabel,
+                  slots: itinerary,
+                },
+              ],
+              routeOrder,
+              routeSummary,
+            } as unknown as Prisma.InputJsonValue,
+          });
+        savedTripId = created.id;
+      } catch (err) {
+        this.logger.warn(
+          `Could not auto-save planned itinerary: ${err instanceof Error ? err.message : 'unknown error'}`,
+        );
       }
     }
 
@@ -525,12 +801,16 @@ export class AiTripPlannerService {
       suggestedVillages: [],
       routeOrder,
       routeSummary,
+      budgetWarning,
+      savedTripId,
       preferences: {
         region,
         durationLabel,
         budgetText,
         departureLocation: intake?.departureLocation ?? null,
         transportMode: intake?.transportMode ?? null,
+        intercityTransport: intake?.intercityTransport ?? null,
+        localTransport: intake?.localTransport ?? null,
         participantsCount: intake?.participantsCount ?? null,
       },
     };
@@ -544,6 +824,8 @@ export class AiTripPlannerService {
     durationLabel: string,
     budgetText: string | null,
     intake?: TripIntakeDto,
+    budgetWarning?: BudgetWarningRef | null,
+    pastTripTitles: string[] = [],
   ): Promise<{ reply: string; itinerary: ItinerarySlot[] } | null> {
     const model =
       this.configService.get<string>('ai.geminiModel') ||
@@ -570,12 +852,19 @@ export class AiTripPlannerService {
       `Thời gian: ${intake?.startTime || '08:00'} đến ${intake?.endTime || '17:00'} (${durationLabel})`,
       `Số người: ${intake?.participantsCount || 'Không nêu'}`,
       `Ngân sách dự kiến: ${budgetText || 'Linh hoạt'}`,
-      `Phương tiện: ${intake?.transportMode || 'Linh hoạt'}`,
+      `Phương tiện đến vùng/tỉnh: ${intake?.intercityTransport || 'Linh hoạt'}`,
+      `Phương tiện tại địa phương: ${intake?.localTransport || intake?.transportMode || 'Linh hoạt'}`,
       `Nhu cầu ăn uống: ${intake?.diningPreference || 'Đặc sản địa phương phù hợp ngân sách'}`,
       `Nhu cầu nghỉ ngơi: ${intake?.restPreference || 'Nghỉ trưa thuận tiện gần điểm tham quan'}`,
       `Sở thích vui chơi/trải nghiệm: ${intake?.activityInterests?.join(', ') || 'Trải nghiệm làng nghề'}`,
       intake?.desiredPlaces?.length
         ? `Địa điểm khác muốn ghé: ${intake.desiredPlaces.join(', ')}`
+        : null,
+      pastTripTitles.length
+        ? `Lịch sử chuyến đi trước đây của người dùng (tham khảo để tránh trùng lặp): ${pastTripTitles.join(', ')}`
+        : null,
+      budgetWarning?.isInsufficient
+        ? `CẢNH BÁO NGÂN SÁCH: ${budgetWarning.message}. Chiến lược: ${intake?.budgetStrategy || 'budget_optimize'}. Gợi ý cắt giảm bắt buộc: ${budgetWarning.costSavingTips.join(' | ')}`
         : null,
       `Thứ tự tuyến đường đã tối ưu (BẮT BUỘC giữ đúng thứ tự để không đi vòng/ngược đường): ${routeSummary}`,
     ]
@@ -670,5 +959,204 @@ export class AiTripPlannerService {
     }
 
     return null;
+  }
+
+  async suggestNearbyPlaces(
+    dto: NearbyPlacesDto,
+  ): Promise<NearbyPlacesResponse> {
+    const province = dto.province.trim();
+    const villageName = dto.villageName?.trim() || null;
+    const budgetVnd = parseBudgetVnd(dto.budget);
+    const isBudgetTight = budgetVnd !== null && budgetVnd <= 600_000;
+
+    const fallbackItems: NearbyPlaceItem[] =
+      dto.type === 'hotel'
+        ? [
+            {
+              id: 'hotel-1',
+              type: 'hotel',
+              name: `Homestay Di Sản ${province}`,
+              address: `Trung tâm ${province}`,
+              distanceText: villageName
+                ? `Cách ${villageName} ~1.5 km`
+                : 'Khu vực trung tâm',
+              priceRange: isBudgetTight
+                ? '280.000đ – 420.000đ / đêm (tham khảo)'
+                : '450.000đ – 650.000đ / đêm (tham khảo)',
+              highlight: 'Không gian mộc truyền thống, gần điểm tham quan',
+            },
+            {
+              id: 'hotel-2',
+              type: 'hotel',
+              name: `Nhà nghỉ Làng Nghề ${province}`,
+              address: `Gần trục đường chính ${province}`,
+              distanceText: villageName
+                ? `Cách ${villageName} ~2.2 km`
+                : 'Thuận tiện đi lại',
+              priceRange: '250.000đ – 380.000đ / đêm (tham khảo)',
+              highlight: 'Phòng sạch sẽ, giá bình dân, hỗ trợ thuê xe máy',
+            },
+            {
+              id: 'hotel-3',
+              type: 'hotel',
+              name: `Boutique Hotel Cẩm Phố ${province}`,
+              address: `Khu phố du lịch ${province}`,
+              distanceText: villageName
+                ? `Cách ${villageName} ~3.5 km`
+                : 'Gần chợ & bến xe',
+              priceRange: '750.000đ – 1.150.000đ / đêm (tham khảo)',
+              highlight: 'Có bữa sáng địa phương, phòng gia đình rộng rãi',
+            },
+            {
+              id: 'hotel-4',
+              type: 'hotel',
+              name: `Eco Lodge Vườn Xanh ${province}`,
+              address: `Vùng ven ${province}`,
+              distanceText: villageName
+                ? `Cách ${villageName} ~4.0 km`
+                : 'Yên tĩnh, nhiều cây xanh',
+              priceRange: '600.000đ – 900.000đ / đêm (tham khảo)',
+              highlight: 'Phù hợp nghỉ dưỡng sau ngày trải nghiệm thủ công',
+            },
+          ]
+        : [
+            {
+              id: 'rest-1',
+              type: 'restaurant',
+              name: `Quán Cơm Quê ${province}`,
+              address: `Gần ${villageName || `trung tâm ${province}`}`,
+              distanceText: villageName
+                ? `Cách ${villageName} ~600 m`
+                : 'Khu vực trung tâm',
+              priceRange: '40.000đ – 75.000đ / phần (tham khảo)',
+              highlight: 'Cơm niêu, cá kho tộ, rau luộc đặc sản địa phương',
+            },
+            {
+              id: 'rest-2',
+              type: 'restaurant',
+              name: `Bếp Đặc Sản Vùng Miền ${province}`,
+              address: `Đường trung tâm ${province}`,
+              distanceText: villageName
+                ? `Cách ${villageName} ~1.4 km`
+                : 'Dễ đỗ xe ô tô/xe máy',
+              priceRange: '60.000đ – 120.000đ / người (tham khảo)',
+              highlight: 'Phục vụ nhóm gia đình, có thực đơn chay theo yêu cầu',
+            },
+            {
+              id: 'rest-3',
+              type: 'restaurant',
+              name: `Quán Bún & Bánh Truyền Thống ${province}`,
+              address: `Chợ địa phương ${province}`,
+              distanceText: villageName
+                ? `Cách ${villageName} ~900 m`
+                : 'Ngay khu chợ sáng',
+              priceRange: '30.000đ – 55.000đ / tô (tham khảo)',
+              highlight: 'Món ăn sáng – trưa nhanh gọn, chuẩn vị bản địa',
+            },
+            {
+              id: 'rest-4',
+              type: 'restaurant',
+              name: `Trà Quán & Ẩm Thực Cổ ${province}`,
+              address: `Khu văn hóa ${province}`,
+              distanceText: villageName
+                ? `Cách ${villageName} ~2.0 km`
+                : 'Không gian thoáng mát',
+              priceRange: '50.000đ – 110.000đ / phần (tham khảo)',
+              highlight: 'Thích hợp nghỉ trưa, uống trà thảo mộc & ăn nhẹ',
+            },
+          ];
+
+    const apiKey = this.configService.get<string>('ai.geminiApiKey') || '';
+    if (!apiKey) {
+      return {
+        type: dto.type,
+        province,
+        villageName,
+        mode: 'mock',
+        items: fallbackItems,
+      };
+    }
+
+    const model =
+      this.configService.get<string>('ai.geminiModel') ||
+      'gemini-flash-lite-latest';
+    const timeoutMs = this.configService.get<number>('ai.timeoutMs') || 15000;
+    const label = dto.type === 'hotel' ? 'khách sạn / homestay' : 'quán ăn đặc sản';
+    const instruction = [
+      `Bạn là trợ lý du lịch văn hóa Apex Culture (100% phi thương mại, chỉ cung cấp giá tham khảo, tuyệt đối không mời đặt phòng/thanh toán).`,
+      `Hãy gợi ý 4 ${label} thực tế hoặc phổ biến tại ${province}${villageName ? ` gần ${villageName}` : ''}, phù hợp ngân sách: ${dto.budget || 'linh hoạt'}.`,
+      `Trả về DUY NHẤT JSON hợp lệ: {"items":[{"name":"string","address":"string","distanceText":"string","priceRange":"string (luôn kèm chữ tham khảo)","highlight":"string"}]}`,
+    ].join('\n');
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          generationConfig: { responseMimeType: 'application/json' },
+          contents: [{ role: 'user', parts: [{ text: instruction }] }],
+        }),
+      });
+      if (response.ok) {
+        const data = (await response.json()) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        };
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (rawText) {
+          const parsed = JSON.parse(rawText) as {
+            items?: Array<{
+              name?: string;
+              address?: string;
+              distanceText?: string;
+              priceRange?: string;
+              highlight?: string;
+            }>;
+          };
+          if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+            const items: NearbyPlaceItem[] = parsed.items
+              .filter((x) => x && x.name && x.priceRange)
+              .slice(0, 5)
+              .map((x, idx) => ({
+                id: `${dto.type}-${idx + 1}`,
+                type: dto.type,
+                name: String(x.name),
+                address: String(x.address || province),
+                distanceText: String(x.distanceText || `Khu vực ${province}`),
+                priceRange: String(x.priceRange),
+                highlight: String(x.highlight || 'Phù hợp lịch trình làng nghề'),
+              }));
+            if (items.length > 0) {
+              return {
+                type: dto.type,
+                province,
+                villageName,
+                mode: 'gemini',
+                items,
+              };
+            }
+          }
+        }
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Nearby places Gemini fallback to mock: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+
+    return {
+      type: dto.type,
+      province,
+      villageName,
+      mode: 'mock',
+      items: fallbackItems,
+    };
   }
 }
