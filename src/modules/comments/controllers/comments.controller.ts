@@ -88,6 +88,25 @@ export class CommentsController {
     return this.commentsService.deleteComment(commentId, user.sub, user.role);
   }
 
+  @OptionalAuth()
+  @Get(':commentId/likes')
+  @ApiOperation({ summary: 'List users who liked an active comment' })
+  getLikes(@Param('commentId', ParseUUIDPipe) commentId: string) {
+    return this.commentsService.getCommentLikes(commentId);
+  }
+
+  @Post(':commentId/like')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Toggle like for an active comment' })
+  toggleLike(
+    @CurrentUser() user: JwtPayload,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+  ) {
+    return this.commentsService.toggleCommentLike(commentId, user.sub);
+  }
+
   @Post(':commentId/report')
   @ApiBearerAuth()
   @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)

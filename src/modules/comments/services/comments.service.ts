@@ -149,4 +149,34 @@ export class CommentsService {
       comments_count: deleted.commentsCount,
     };
   }
+
+  async toggleCommentLike(commentId: string, userId: string) {
+    await this.ensureActiveUser(userId);
+
+    const result = await this.commentsRepository.toggleCommentLike(
+      userId,
+      commentId,
+    );
+    if (!result) {
+      throw new NotFoundException('Bình luận không còn tồn tại.');
+    }
+
+    return {
+      commentId: result.commentId,
+      comment_id: result.commentId,
+      postId: result.postId,
+      isLiked: result.isLiked,
+      is_liked: result.isLiked,
+      likesCount: result.likesCount,
+      likes_count: result.likesCount,
+    };
+  }
+
+  async getCommentLikes(commentId: string) {
+    const result = await this.commentsRepository.findCommentLikes(commentId);
+    if (!result) {
+      throw new NotFoundException('Bình luận không còn tồn tại.');
+    }
+    return result;
+  }
 }

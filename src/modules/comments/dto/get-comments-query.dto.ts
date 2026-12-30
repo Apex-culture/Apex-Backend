@@ -2,7 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 
-export type CommentSortOrder = 'newest' | 'oldest';
+export type CommentSortOrder = 'newest' | 'oldest' | 'top';
 
 export class GetCommentsQueryDto {
   @ApiPropertyOptional({ default: 1, minimum: 1 })
@@ -20,8 +20,11 @@ export class GetCommentsQueryDto {
   @Max(50)
   limit = 20;
 
-  @ApiPropertyOptional({ default: 'newest', enum: ['newest', 'oldest'] })
+  @ApiPropertyOptional({
+    default: 'newest',
+    enum: ['newest', 'oldest', 'top'],
+  })
   @IsOptional()
-  @IsIn(['newest', 'oldest'])
+  @IsIn(['newest', 'oldest', 'top'])
   sort: CommentSortOrder = 'newest';
 }
