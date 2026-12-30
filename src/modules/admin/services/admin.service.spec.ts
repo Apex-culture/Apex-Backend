@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UserRole, VerificationStatus } from '@prisma/client';
 import { AdminRepository } from '../repositories/admin.repository';
 import { AdminService } from './admin.service';
@@ -10,48 +10,60 @@ describe('AdminService', () => {
   beforeEach(() => {
     repo = {
       getDashboardSummary: jest.fn(),
-      findUsers: jest.fn(),
+      listUsers: jest.fn(),
       findUserById: jest.fn(),
+      isProtectedRole: jest.fn((role: UserRole) => role === UserRole.ADMIN),
       updateUserStatus: jest.fn(),
-      moderateArtisanApplication: jest.fn(),
+      listArtisanVerifications: jest.fn(),
+      findArtisanProfileById: jest.fn(),
+      moderateArtisanVerification: jest.fn(),
     } as unknown as jest.Mocked<AdminRepository>;
 
     service = new AdminService(repo);
   });
 
-  it('forwards query parameters when listing users', async () => {
-    const query = { search: 'lan', role: UserRole.MEMBER, page: 1, limit: 20 };
-    repo.findUsers.mockResolvedValue({
-      items: [],
-      meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
-    });
+  it('forwards search, filter, and role when listing users', async () => {
+    repo.listUsers.mockResolvedValue([]);
 
-    const result = await service.listUsers(query);
+    await service.listUsers('lan', 'PENDING', UserRole.MEMBER);
 
-    expect(repo.findUsers).toHaveBeenCalledWith(query);
-    expect(result.meta.total).toBe(0);
+    expect(repo.listUsers).toHaveBeenCalledWith(
+      'lan',
+      'PENDING',
+      UserRole.MEMBER,
+    );
   });
 
   it('prevents admin from locking or changing their own account status', async () => {
     await expect(
-      service.updateUserActiveStatus('admin-1', 'admin-1', { isActive: false }),
-    ).rejects.toThrow(BadRequestException);
+      service.updateUserStatus('admin-1', false, 'admin-1'),
+    ).rejects.toThrow(ForbiddenException);
 
     expect(repo.findUserById).not.toHaveBeenCalled();
     expect(repo.updateUserStatus).not.toHaveBeenCalled();
   });
 
-  it('throws NotFoundException when updating status of missing user', async () => {
+  it('prevents locking another admin account', async () => {
+    repo.findUserById.mockResolvedValue({
+      id: 'admin-2',
+      role: UserRole.ADMIN,
+      isActive: true,
+    } as never);
+
+    await expect(
+      service.updateUserStatus('admin-2', false, 'admin-1'),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('throws NotFoundException when target user does not exist', async () => {
     repo.findUserById.mockResolvedValue(null);
 
     await expect(
-      service.updateUserActiveStatus('user-404', 'admin-1', {
-        isActive: false,
-      }),
+      service.updateUserStatus('user-404', false, 'admin-1'),
     ).rejects.toThrow(NotFoundException);
   });
 
-  it('locks another user account when valid', async () => {
+  it('locks a non-admin user account when valid', async () => {
     repo.findUserById.mockResolvedValue({
       id: 'user-2',
       role: UserRole.MEMBER,
@@ -62,58 +74,31 @@ describe('AdminService', () => {
       isActive: false,
     } as never);
 
-    const updated = await service.updateUserActiveStatus('user-2', 'admin-1', {
-      isActive: false,
-    });
+    const updated = await service.updateUserStatus('user-2', false, 'admin-1');
 
     expect(repo.updateUserStatus).toHaveBeenCalledWith('user-2', false);
     expect(updated.isActive).toBe(false);
   });
 
-  it('requires rejectionReason when rejecting artisan verification', async () => {
-    repo.findUserById.mockResolvedValue({
-      id: 'user-2',
-      role: UserRole.MEMBER,
-      artisanProfile: {
-        id: 'ap-1',
-        verificationStatus: VerificationStatus.PENDING,
-      },
+  it('moderates artisan verification request from user profile', async () => {
+    repo.findArtisanProfileById.mockResolvedValue({
+      id: 'ap-1',
+      userId: 'user-2',
     } as never);
-
-    await expect(
-      service.moderateUserArtisan('user-2', 'admin-1', {
-        verificationStatus: VerificationStatus.REJECTED,
-        rejectionReason: '   ',
-      }),
-    ).rejects.toThrow(BadRequestException);
-  });
-
-  it('approves user as Verified Artisan', async () => {
-    repo.findUserById.mockResolvedValue({
-      id: 'user-2',
-      role: UserRole.MEMBER,
-      artisanProfile: {
-        id: 'ap-1',
-        verificationStatus: VerificationStatus.PENDING,
-      },
-    } as never);
-    repo.moderateArtisanApplication.mockResolvedValue({
-      id: 'user-2',
-      role: UserRole.ARTISAN,
+    repo.moderateArtisanVerification.mockResolvedValue({
       artisanProfile: { verificationStatus: VerificationStatus.APPROVED },
     } as never);
 
-    const result = await service.moderateUserArtisan('user-2', 'admin-1', {
+    await service.moderateArtisanVerification('ap-1', 'admin-1', {
       verificationStatus: VerificationStatus.APPROVED,
     });
 
-    expect(repo.moderateArtisanApplication).toHaveBeenCalledWith(
+    expect(repo.moderateArtisanVerification).toHaveBeenCalledWith(
+      'ap-1',
       'user-2',
       'admin-1',
-      { verificationStatus: VerificationStatus.APPROVED },
-      UserRole.MEMBER,
-      true,
+      VerificationStatus.APPROVED,
+      undefined,
     );
-    expect(result.role).toBe(UserRole.ARTISAN);
   });
 });

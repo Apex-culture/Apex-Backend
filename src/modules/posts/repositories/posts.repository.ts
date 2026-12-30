@@ -159,6 +159,8 @@ function mapPublicPost<
     comments_count: post.commentsCount,
     is_liked: Boolean(likes?.length),
     is_bookmarked: Boolean(bookmarks?.length),
+    isLiked: Boolean(likes?.length),
+    isBookmarked: Boolean(bookmarks?.length),
   };
 }
 

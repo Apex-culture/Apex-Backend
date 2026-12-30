@@ -1,4 +1,12 @@
-import { PrismaClient, Region, UserRole, VillageStatus } from '@prisma/client';
+import {
+  MediaType,
+  PostStatus,
+  PrismaClient,
+  Region,
+  UserRole,
+  VerificationStatus,
+  VillageStatus,
+} from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -64,15 +72,15 @@ async function main() {
       address: 'Xã Bát Tràng, Huyện Gia Lâm',
       province: 'Hà Nội',
       region: Region.NORTH,
-      latitude: 20.9765,
-      longitude: 105.9154,
+      latitude: 20.9900848,
+      longitude: 105.9130156,
       openingHours: '08:00 - 17:30',
       estimatedCost: 150000,
       visitDurationMinutes: 180,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599324/apex/seed/seed-1-da6f7f4d43.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599325/apex/seed/seed-2-b8d0155569.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -88,15 +96,15 @@ async function main() {
       address: 'Phường Vạn Phúc, Quận Hà Đông',
       province: 'Hà Nội',
       region: Region.NORTH,
-      latitude: 20.9776,
-      longitude: 105.7745,
+      latitude: 20.9803574,
+      longitude: 105.7756187,
       openingHours: '08:00 - 18:00',
       estimatedCost: 100000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599325/apex/seed/seed-3-48367626bb.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599326/apex/seed/seed-4-5a1d441f49.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -112,15 +120,15 @@ async function main() {
       address: 'Xã Cẩm Kim, Thành phố Hội An',
       province: 'Quảng Nam',
       region: Region.CENTRAL,
-      latitude: 15.8703,
-      longitude: 108.3168,
+      latitude: 15.865593,
+      longitude: 108.3256188,
       openingHours: '08:00 - 17:00',
       estimatedCost: 120000,
       visitDurationMinutes: 150,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599327/apex/seed/seed-5-20b868ab95.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599327/apex/seed/seed-6-8f33d78bea.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -136,15 +144,15 @@ async function main() {
       address: 'Xã Định Yên, Huyện Lấp Vò',
       province: 'Đồng Tháp',
       region: Region.SOUTH,
-      latitude: 10.3046,
-      longitude: 105.6277,
+      latitude: 10.3112093,
+      longitude: 105.5388145,
       openingHours: '07:30 - 17:00',
       estimatedCost: 80000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599328/apex/seed/seed-7-5516dc398e.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599329/apex/seed/seed-8-52163f9218.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -161,15 +169,15 @@ async function main() {
       address: 'Phường Thanh Hà, Thành phố Hội An',
       province: 'Quảng Nam',
       region: Region.CENTRAL,
-      latitude: 15.8775,
-      longitude: 108.3056,
+      latitude: 15.8832622,
+      longitude: 108.3314662,
       openingHours: '08:00 - 17:30',
       estimatedCost: 70000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599329/apex/seed/seed-9-9cf9940ed2.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599330/apex/seed/seed-10-6860353b95.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -186,15 +194,15 @@ async function main() {
       address: 'Phường Hòa Hải, Quận Ngũ Hành Sơn',
       province: 'Đà Nẵng',
       region: Region.CENTRAL,
-      latitude: 16.0031,
-      longitude: 108.2634,
+      latitude: 16.0009523,
+      longitude: 108.2666434,
       openingHours: '08:00 - 18:00',
       estimatedCost: 90000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599331/apex/seed/seed-11-266463508a.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599331/apex/seed/seed-12-3ef0edc01f.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -211,15 +219,15 @@ async function main() {
       address: 'Xã Hòa Tiến, Huyện Hòa Vang',
       province: 'Đà Nẵng',
       region: Region.CENTRAL,
-      latitude: 15.984,
-      longitude: 108.191,
+      latitude: 15.9906557,
+      longitude: 108.1601436,
       openingHours: '07:30 - 17:00',
       estimatedCost: 60000,
       visitDurationMinutes: 90,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599328/apex/seed/seed-7-5516dc398e.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599329/apex/seed/seed-8-52163f9218.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -236,15 +244,15 @@ async function main() {
       address: 'Phường Song Hồ, Thị xã Thuận Thành',
       province: 'Bắc Ninh',
       region: Region.NORTH,
-      latitude: 21.0734,
-      longitude: 106.0912,
+      latitude: 21.0632615,
+      longitude: 106.0835963,
       openingHours: '08:00 - 17:30',
       estimatedCost: 100000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599332/apex/seed/seed-13-51b144a68c.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599333/apex/seed/seed-14-19da93d3ec.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -324,20 +332,26 @@ async function main() {
       where: { email: artisanEmail },
       update: {
         fullName: artisanName,
-        role: UserRole.ARTISAN,
+        role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: 'APPROVED',
+      artisanVerifiedAt: new Date(),
         bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
         avatarUrl:
-          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599333/apex/seed/seed-15-1c7bbe829e.jpg',
         isActive: true,
       },
       create: {
         email: artisanEmail,
         passwordHash: artisanPasswordHash,
         fullName: artisanName,
-        role: UserRole.ARTISAN,
+        role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: 'APPROVED',
+      artisanVerifiedAt: new Date(),
         bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
         avatarUrl:
-          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599333/apex/seed/seed-15-1c7bbe829e.jpg',
         isActive: true,
       },
     });
@@ -363,6 +377,176 @@ async function main() {
     console.log(
       'Skipped artisan seed (SEED_ARTISAN_EMAIL / SEED_ARTISAN_PASSWORD not set).',
     );
+  }
+
+  // 5. Seed Community Demo Accounts & Sample Published Posts (Real UUIDs for Feed, Like, Bookmark & Comments)
+  const demoPasswordHash = await bcrypt.hash('Demo@123456', 10);
+  const gomCraftTypeForDemo = craftTypes['gom-su'];
+  const thanhHaVillage = await prisma.craftVillage.findUnique({
+    where: { slug: 'lang-gom-thanh-ha' },
+  });
+  const vanPhucVillage = await prisma.craftVillage.findUnique({
+    where: { slug: 'lang-lua-van-phuc' },
+  });
+  const kimBongVillage = await prisma.craftVillage.findUnique({
+    where: { slug: 'lang-moc-kim-bong' },
+  });
+
+  const demoArtisan = await prisma.user.upsert({
+    where: { email: 'nghenhan.bay@apex.local' },
+    update: {
+      fullName: 'Trần Văn Bảy',
+      role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: 'APPROVED',
+      artisanVerifiedAt: new Date(),
+      isActive: true,
+    },
+    create: {
+      email: 'nghenhan.bay@apex.local',
+      passwordHash: demoPasswordHash,
+      fullName: 'Trần Văn Bảy',
+      role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: 'APPROVED',
+      artisanVerifiedAt: new Date(),
+      bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
+      avatarUrl:
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599334/apex/seed/seed-16-4cb78482d4.jpg',
+      isActive: true,
+    },
+  });
+
+  await prisma.artisanProfile.upsert({
+    where: { userId: demoArtisan.id },
+    update: {
+      craftTypeId: gomCraftTypeForDemo ?? null,
+      craftVillageId: thanhHaVillage?.id ?? null,
+      craftName: 'Gốm đất nung Thanh Hà',
+      yearsOfExperience: 40,
+      verificationStatus: VerificationStatus.APPROVED,
+    },
+    create: {
+      userId: demoArtisan.id,
+      craftTypeId: gomCraftTypeForDemo ?? null,
+      craftVillageId: thanhHaVillage?.id ?? null,
+      craftName: 'Gốm đất nung Thanh Hà',
+      yearsOfExperience: 40,
+      verificationStatus: VerificationStatus.APPROVED,
+    },
+  });
+
+  const demoMember = await prisma.user.upsert({
+    where: { email: 'minhanh@apex.local' },
+    update: {
+      fullName: 'Nguyễn Minh Anh',
+      role: UserRole.MEMBER,
+      isActive: true,
+    },
+    create: {
+      email: 'minhanh@apex.local',
+      passwordHash: demoPasswordHash,
+      fullName: 'Nguyễn Minh Anh',
+      role: UserRole.MEMBER,
+      bio: 'Yêu thích du lịch văn hóa và khám phá làng nghề truyền thống Việt Nam.',
+      avatarUrl:
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599335/apex/seed/seed-17-ff4bc7eda8.jpg',
+      isActive: true,
+    },
+  });
+
+  const existingPostsCount = await prisma.post.count({
+    where: { deletedAt: null },
+  });
+
+  if (existingPostsCount === 0) {
+    const samplePosts = [
+      {
+        id: '11111111-1111-4111-8111-111111111101',
+        authorId: demoArtisan.id,
+        villageId: thanhHaVillage?.id ?? null,
+        title: 'Một buổi sáng chuốt gốm bên bờ sông Thu Bồn',
+        content:
+          'Từ 8h sáng các lò gốm tại khối Nam Diêu đã đỏ lửa. Du khách đến trải nghiệm nên mặc trang phục thoải mái để tự tay chuốt đất sét bên bàn xoay và nghe nghệ nhân kể chuyện 500 năm giữ lửa.',
+        isVerified: true,
+        publishedAt: new Date('2026-12-25T07:00:00.000Z'),
+        imageUrl:
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599335/apex/seed/seed-18-796f7a082d.jpg',
+        initialComment: {
+          authorId: demoMember.id,
+          content:
+            'Cho mình hỏi cuối tuần làng gốm có nhận nhóm khách đi lẻ trải nghiệm chuốt gốm không ạ?',
+        },
+      },
+      {
+        id: '11111111-1111-4111-8111-111111111102',
+        authorId: demoMember.id,
+        villageId: vanPhucVillage?.id ?? null,
+        title: 'Kinh nghiệm đi dệt lụa cuối tuần tại Hà Đông',
+        content:
+          'Chỉ mất hơn 30 phút từ trung tâm Hà Nội, bạn có thể dạo quanh phố lụa Vạn Phúc, xem khung cửi cổ hoạt động và tìm hiểu cách nhuộm lụa tự nhiên truyền thống.',
+        isVerified: true,
+        publishedAt: new Date('2026-12-24T10:30:00.000Z'),
+        imageUrl:
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599336/apex/seed/seed-19-5cebe24c41.jpg',
+        initialComment: {
+          authorId: demoArtisan.id,
+          content:
+            'Cảm ơn bạn đã chia sẻ! Nên ghé xưởng dệt vào buổi sáng khoảng 8h30–10h30 để thấy rõ nhất quy trình lên khung cửi.',
+        },
+      },
+      {
+        id: '11111111-1111-4111-8111-111111111103',
+        authorId: demoMember.id,
+        villageId: kimBongVillage?.id ?? null,
+        title: 'Khám phá nghề mộc Kim Bồng và kỹ thuật chạm khắc gỗ',
+        content:
+          'Những đường đục tinh xảo của người thợ mộc Kim Bồng mang dấu ấn hàng trăm năm bên dòng Thu Bồn. Buổi sáng là thời điểm lý tưởng để ghé thăm xưởng và trò chuyện cùng các nghệ nhân.',
+        isVerified: false,
+        publishedAt: new Date('2026-12-23T08:15:00.000Z'),
+        imageUrl:
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599337/apex/seed/seed-20-2cb45dbcaa.jpg',
+        initialComment: null,
+      },
+    ];
+
+    for (const item of samplePosts) {
+      await prisma.post.create({
+        data: {
+          id: item.id,
+          authorId: item.authorId,
+          villageId: item.villageId,
+          title: item.title,
+          content: item.content,
+          status: PostStatus.PUBLISHED,
+          isVerified: item.isVerified,
+          publishedAt: item.publishedAt,
+          commentsCount: item.initialComment ? 1 : 0,
+          media: {
+            create: [
+              {
+                mediaType: MediaType.IMAGE,
+                url: item.imageUrl,
+                sortOrder: 0,
+              },
+            ],
+          },
+          ...(item.initialComment
+            ? {
+                comments: {
+                  create: [
+                    {
+                      authorId: item.initialComment.authorId,
+                      content: item.initialComment.content,
+                    },
+                  ],
+                },
+              }
+            : {}),
+        },
+      });
+    }
+    console.log('Seeded 3 published community posts with sample comments.');
   }
 
   console.log('Seed completed successfully.');

@@ -37,9 +37,11 @@ export class AuthController {
 
   @Public()
   @Post('register')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'Register a new member account' })
   @ApiOkResponse({ type: AuthTokensResponseDto })
   @ApiConflictResponse({ description: 'Email is already registered' })
+  @ApiTooManyRequestsResponse({ description: 'Too many registration attempts' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }

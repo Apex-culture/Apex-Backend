@@ -4,6 +4,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -32,6 +34,9 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { OptionalAuth } from '../../../common/decorators/optional-auth.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { JwtPayload } from '../../../common/interfaces/api-response.interface';
+import { CreatePostCommentDto } from '../../comments/dto/create-comment.dto';
+import { GetCommentsQueryDto } from '../../comments/dto/get-comments-query.dto';
+import { CommentsService } from '../../comments/services/comments.service';
 import { InteractionsService } from '../../interactions/services/interactions.service';
 import { CreatePostDto } from '../dto/create-post.dto';
 import { UpdatePostDto } from '../dto/update-post.dto';
@@ -61,6 +66,7 @@ export class PostsController {
   constructor(
     private readonly postsService: PostsService,
     private readonly interactionsService: InteractionsService,
+    private readonly commentsService: CommentsService,
   ) {}
 
   @OptionalAuth()
@@ -120,7 +126,7 @@ export class PostsController {
 
   @Post('media')
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary:
       'Upload an image (JPG/PNG/WEBP, max 10MB) or video (MP4/MOV/WEBM, max 50MB) for a post or evidence',
@@ -179,7 +185,7 @@ export class PostsController {
 
   @Post()
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary:
       'Create a new community post (PUBLISHED or PRIVATE) with media and evidence sources',
@@ -190,7 +196,7 @@ export class PostsController {
 
   @Patch(':postId')
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary:
       'Update own post (edits on PUBLISHED posts go live immediately with isEdited=true)',
@@ -205,7 +211,7 @@ export class PostsController {
 
   @Delete(':postId')
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary: 'Soft-delete own post',
   })
@@ -216,7 +222,44 @@ export class PostsController {
     return this.postsService.deletePost(userId, postId);
   }
 
+  @OptionalAuth()
+  @Get(':postId/comments')
+  @ApiOperation({
+    summary: 'List paginated active comments for a published post',
+  })
+  findComments(
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Query() query: GetCommentsQueryDto,
+    @CurrentUser() user?: JwtPayload,
+  ) {
+    return this.commentsService.findByPostId(
+      postId,
+      query.page,
+      query.limit,
+      user?.sub,
+    );
+  }
+
+  @Post(':postId/comments')
+  @ApiBearerAuth()
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Create a new comment on a published post' })
+  createComment(
+    @CurrentUser() user: JwtPayload,
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Body() dto: CreatePostCommentDto,
+  ) {
+    return this.commentsService.createComment(
+      postId,
+      user.sub,
+      dto.content,
+      dto.parentId,
+    );
+  }
+
   @Post(':postId/like')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Toggle like for a published post' })
   toggleLike(
     @CurrentUser() user: JwtPayload,

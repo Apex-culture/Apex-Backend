@@ -20,6 +20,9 @@ describe('AuthService', () => {
     passwordHash: 'hashed-password',
     fullName: 'Test User',
     role: UserRole.MEMBER,
+    isVerifiedArtisan: false,
+    artisanTickStatus: null,
+    artisanVerifiedAt: null,
     avatarUrl: null,
     coverUrl: null,
     bio: null,
@@ -106,6 +109,7 @@ describe('AuthService', () => {
         craftName: 'Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)',
         yearsOfExperience: null,
         workshopAddress: null,
+        proofType: 'WORKSHOP_PHOTO',
         businessLicenseNumber: null,
         businessLicenseUrl: 'giay-phep-ho-kinh-doanh-gom.jpg',
         verificationStatus: VerificationStatus.PENDING,
@@ -262,13 +266,16 @@ describe('AuthService', () => {
   it('should return current user profile on getMe', async () => {
     authRepository.findUserById.mockResolvedValue({
       ...mockUser,
-      role: UserRole.ARTISAN,
+      role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: VerificationStatus.APPROVED,
     });
 
     const result = await service.getMe(mockUser.id);
 
     expect(result.id).toBe(mockUser.id);
-    expect(result.role).toBe(UserRole.ARTISAN);
+    expect(result.role).toBe(UserRole.MEMBER);
+    expect(result.isVerifiedArtisan).toBe(true);
   });
 
   it('should revoke all user refresh tokens if a revoked refresh token is reused', async () => {

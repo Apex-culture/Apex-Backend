@@ -1,10 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsEnum,
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   MinLength,
   ValidateIf,
 } from 'class-validator';
@@ -16,17 +18,26 @@ export enum RegisterAccountType {
 
 export class RegisterDto {
   @ApiProperty({ example: 'nguyen.van.a@example.com' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsEmail()
+  @MaxLength(254)
   email: string;
 
-  @ApiProperty({ example: 'StrongPassword123!', minLength: 8 })
+  @ApiProperty({ example: 'StrongPassword123!', minLength: 8, maxLength: 72 })
   @IsString()
   @MinLength(8)
+  @MaxLength(72)
   password: string;
 
   @ApiProperty({ example: 'Nguyễn Văn A' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @MinLength(2)
+  @MaxLength(120)
   fullName: string;
 
   @ApiPropertyOptional({

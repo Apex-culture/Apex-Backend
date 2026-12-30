@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { UserRole, VerificationStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomUUID } from 'crypto';
 import { JwtPayload } from '../../../common/interfaces/api-response.interface';
@@ -53,32 +54,47 @@ export class AuthService {
     const craftName =
       dto.craftVillageType?.trim() || dto.artisanTitle?.trim() || 'Nghệ nhân';
 
-    const user = await this.authRepository.createUser({
-      email: normalizedEmail,
-      passwordHash,
-      fullName: dto.fullName.trim(),
-      phoneNumber: dto.phoneNumber?.trim() || null,
-      bio: isArtisanRequest ? dto.artisanTitle?.trim() || null : null,
-      // New artisan applicants receive immediate MEMBER permissions
-      // and are upgraded to ARTISAN once an Admin approves their profile.
-      role: UserRole.MEMBER,
-      ...(isArtisanRequest
-        ? {
-            artisanProfile: {
-              create: {
-                craftName,
-                craftVillageId,
-                craftTypeId,
-                workshopAddress: dto.workshopAddress?.trim() || null,
-                businessLicenseNumber:
-                  dto.businessLicenseNumber?.trim() || null,
-                businessLicenseUrl: dto.businessLicenseUrl?.trim() || null,
-                verificationStatus: VerificationStatus.PENDING,
+    let user: UserWithArtisanProfile;
+    try {
+      user = await this.authRepository.createUser({
+        email: normalizedEmail,
+        passwordHash,
+        fullName: dto.fullName.trim(),
+        phoneNumber: dto.phoneNumber?.trim() || null,
+        bio: isArtisanRequest ? dto.artisanTitle?.trim() || null : null,
+        // Single user role: everyone registers as MEMBER.
+        // Submitting the Artisan verification form sets artisanTickStatus = PENDING
+        // and grants the verified Artisan tick (isVerifiedArtisan = true) once approved by Admin.
+        role: UserRole.MEMBER,
+        isVerifiedArtisan: false,
+        artisanTickStatus: isArtisanRequest ? VerificationStatus.PENDING : null,
+        artisanVerifiedAt: null,
+        ...(isArtisanRequest
+          ? {
+              artisanProfile: {
+                create: {
+                  craftName,
+                  craftVillageId,
+                  craftTypeId,
+                  workshopAddress: dto.workshopAddress?.trim() || null,
+                  businessLicenseNumber:
+                    dto.businessLicenseNumber?.trim() || null,
+                  businessLicenseUrl: dto.businessLicenseUrl?.trim() || null,
+                  verificationStatus: VerificationStatus.PENDING,
+                },
               },
-            },
-          }
-        : {}),
-    });
+            }
+          : {}),
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('Email is already registered');
+      }
+      throw error;
+    }
 
     return this.issueTokenPair(user);
   }
@@ -103,14 +119,17 @@ export class AuthService {
       this.configService.get<string>('jwt.refreshSecret') ||
       'change_this_refresh_secret';
 
-    let payload: JwtPayload;
+    let payload: JwtPayload & { tokenType?: string };
     try {
-      payload = await this.jwtService.verifyAsync<JwtPayload>(
-        dto.refreshToken,
-        { secret: refreshSecret },
-      );
+      payload = await this.jwtService.verifyAsync<
+        JwtPayload & { tokenType?: string }
+      >(dto.refreshToken, { secret: refreshSecret });
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    if (payload.tokenType && payload.tokenType !== 'refresh') {
+      throw new UnauthorizedException('Invalid token type for refresh');
     }
 
     const tokenHash = this.hashToken(dto.refreshToken);
@@ -172,12 +191,24 @@ export class AuthService {
   }
 
   private mapAuthUser(user: UserWithArtisanProfile) {
+    const isVerifiedArtisan =
+      user.isVerifiedArtisan ||
+      user.artisanProfile?.verificationStatus === VerificationStatus.APPROVED;
+    const artisanTickStatus =
+      user.artisanTickStatus ??
+      user.artisanProfile?.verificationStatus ??
+      (isVerifiedArtisan ? VerificationStatus.APPROVED : null);
+
     return {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
       phoneNumber: user.phoneNumber ?? null,
       role: user.role,
+      isVerifiedArtisan,
+      artisanTickStatus,
+      artisanVerifiedAt:
+        user.artisanVerifiedAt ?? user.artisanProfile?.verifiedAt ?? null,
       avatarUrl: user.avatarUrl,
       bio: user.bio,
       artisanProfile: user.artisanProfile
@@ -186,8 +217,12 @@ export class AuthService {
             craftName: user.artisanProfile.craftName,
             craftVillageId: user.artisanProfile.craftVillageId,
             craftTypeId: user.artisanProfile.craftTypeId,
+            workshopAddress: user.artisanProfile.workshopAddress,
+            businessLicenseNumber: user.artisanProfile.businessLicenseNumber,
             businessLicenseUrl: user.artisanProfile.businessLicenseUrl,
             verificationStatus: user.artisanProfile.verificationStatus,
+            rejectionReason: user.artisanProfile.rejectionReason,
+            verifiedAt: user.artisanProfile.verifiedAt,
           }
         : null,
     };
@@ -207,13 +242,16 @@ export class AuthService {
       this.configService.get<string>('jwt.refreshExpiresIn') || '7d';
 
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload),
-      this.jwtService.signAsync(payload, {
-        secret: refreshSecret,
-        expiresIn: refreshExpiresIn as
-          `${number}${'s' | 'm' | 'h' | 'd'}` | number,
-        jwtid: randomUUID(),
-      }),
+      this.jwtService.signAsync({ ...payload, tokenType: 'access' }),
+      this.jwtService.signAsync(
+        { ...payload, tokenType: 'refresh' },
+        {
+          secret: refreshSecret,
+          expiresIn: refreshExpiresIn as
+            `${number}${'s' | 'm' | 'h' | 'd'}` | number,
+          jwtid: randomUUID(),
+        },
+      ),
     ]);
 
     const tokenHash = this.hashToken(refreshToken);

@@ -29,6 +29,17 @@ export class CraftVillagesController {
     return this.craftVillagesService.findAll(query);
   }
 
+  @Public()
+  @Get('media/library')
+  @ApiOperation({
+    summary: 'List active craft village images and videos for Mobile Library',
+  })
+  findLibraryMedia(@Query('type') type?: string) {
+    const mediaType =
+      type === 'IMAGE' || type === 'VIDEO' ? type : undefined;
+    return this.craftVillagesService.findPublicLibraryMedia(mediaType);
+  }
+
   @OptionalAuth()
   @Get(':slugOrId')
   @ApiOperation({

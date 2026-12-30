@@ -2,15 +2,18 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
+  Post,
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { PostStatus, UserRole } from '@prisma/client';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { RequestArtisanVerificationDto } from '../dto/request-artisan-verification.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
 import { UsersService } from '../services/users.service';
 
@@ -35,6 +38,25 @@ export class UsersController {
     @Body() dto: UpdateUserDto,
   ) {
     return this.usersService.updateMyProfile(userId, dto);
+  }
+
+  @Post('me/artisan-verification')
+  @ApiOperation({
+    summary: 'Submit or resubmit Artisan verification tick request',
+  })
+  requestArtisanVerification(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: RequestArtisanVerificationDto,
+  ) {
+    return this.usersService.requestArtisanVerification(userId, dto);
+  }
+
+  @Delete('me/artisan-verification')
+  @ApiOperation({
+    summary: 'Withdraw a PENDING Artisan verification tick request',
+  })
+  withdrawArtisanVerification(@CurrentUser('sub') userId: string) {
+    return this.usersService.withdrawArtisanVerification(userId);
   }
 
   @Get('me/posts')
