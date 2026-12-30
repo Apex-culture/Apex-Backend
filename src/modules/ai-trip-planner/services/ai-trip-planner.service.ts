@@ -276,6 +276,7 @@ export class AiTripPlannerService {
         matchedVillages,
         durationLabel,
         budgetText,
+        dto.history ?? [],
       );
       if (geminiResult) {
         reply = geminiResult.reply;
@@ -303,6 +304,7 @@ export class AiTripPlannerService {
     villages: DbVillage[],
     durationLabel: string,
     budgetText: string | null,
+    history: Array<{ role: 'user' | 'assistant'; content: string }>,
   ): Promise<{ reply: string; itinerary: ItinerarySlot[] } | null> {
     const model =
       this.configService.get<string>('ai.geminiModel') ||
@@ -323,12 +325,25 @@ export class AiTripPlannerService {
       experiences: v.experiences.map((e) => e.title),
     }));
 
+    const historyText =
+      history.length > 0
+        ? history
+            .slice(-4)
+            .map(
+              (h) =>
+                `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.content}`,
+            )
+            .join('\n')
+        : 'Chưa có.';
+
     const instruction = [
-      'Bạn là trợ lý lên lịch trình làng nghề Apex Culture (KHÔNG phải chatbot tán gẫu chung, 100% phi thương mại, không gợi ý đặt vé/thanh toán).',
+      'Bạn là trợ lý lên lịch trình và chỉnh sửa lịch trình làng nghề Apex Culture (KHÔNG phải chatbot tán gẫu chung, 100% phi thương mại, không gợi ý đặt vé/thanh toán).',
       'Chỉ sử dụng đúng dữ liệu làng nghề sau, tuyệt đối không bịa giờ mở cửa, địa chỉ hay chi phí:',
       JSON.stringify(contextLines),
+      `Lịch sử hội thoại gần nhất:\n${historyText}`,
       `Thời lượng: ${durationLabel}. Ngân sách tham khảo: ${budgetText || 'không nêu'}.`,
       `Yêu cầu hiện tại của người dùng: ${userPrompt}`,
+      'Nếu người dùng yêu cầu đổi khung giờ / thêm nghỉ trưa / dời giờ đi (vd: 14:00 - 22:00), hãy CẬP NHẬT TRỰC TIẾP vào mảng itinerary và nhắc nhẹ nếu giờ đó ngoài giờ mở cửa của làng nghề trong DB.',
       'Trả về DUY NHẤT JSON hợp lệ theo schema:',
       '{"reply":"string ngắn gọn 2-4 câu tiếng Việt","itinerary":[{"period":"morning|noon|afternoon","label":"string","timeRange":"HH:MM – HH:MM","activity":"string","villageSlug":"slug hoặc bỏ trống"}]}',
     ].join('\n');

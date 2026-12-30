@@ -1,12 +1,26 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsArray,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
+
+export class ChatHistoryItemDto {
+  @ApiProperty({ enum: ['user', 'assistant'] })
+  @IsIn(['user', 'assistant'])
+  role: 'user' | 'assistant';
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(1500)
+  content: string;
+}
 
 export class SendChatMessageDto {
   @ApiPropertyOptional()
@@ -21,6 +35,16 @@ export class SendChatMessageDto {
   @IsOptional()
   @IsUUID()
   villageId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Last few messages for follow-up itinerary refinement (AV-22)',
+    type: [ChatHistoryItemDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ChatHistoryItemDto)
+  history?: ChatHistoryItemDto[];
 
   @ApiProperty({
     example: 'Lên lịch trình 1 ngày tham quan Làng chiếu Định Yên',
