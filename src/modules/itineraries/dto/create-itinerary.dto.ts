@@ -1,29 +1,59 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Region } from '@prisma/client';
 import {
+  IsArray,
   IsEnum,
   IsInt,
+  IsNotEmpty,
   IsNumber,
-  IsObject,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class ItineraryScheduleItemDto {
+  @ApiProperty({ example: 'morning' })
+  @IsString()
+  @IsNotEmpty()
+  period: string;
+
+  @ApiProperty({ example: 'Buổi sáng' })
+  @IsString()
+  @IsNotEmpty()
+  label: string;
+
+  @ApiProperty({ example: '08:30 – 11:30' })
+  @IsString()
+  @IsNotEmpty()
+  timeRange: string;
+
+  @ApiProperty({ example: 'Tham quan Làng gốm Thanh Hà' })
+  @IsString()
+  @IsNotEmpty()
+  activity: string;
+
+  @ApiPropertyOptional({ example: 'lang-gom-thanh-ha' })
+  @IsOptional()
+  @IsString()
+  villageSlug?: string;
+}
 
 export class CreateItineraryDto {
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsUUID()
-  sessionId?: string;
-
-  @ApiProperty({ example: 'Khám phá làng gốm Bát Tràng 1 ngày' })
+  @ApiProperty({ example: 'Lịch trình Làng gốm Thanh Hà 1 ngày' })
   @IsString()
+  @IsNotEmpty({ message: 'Tiêu đề lịch trình không được để trống.' })
+  @MaxLength(160)
   title: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: 'Lịch trình trải nghiệm gốm và ẩm thực.' })
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   description?: string;
 
   @ApiPropertyOptional({ enum: Region })
@@ -35,6 +65,7 @@ export class CreateItineraryDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(14)
   durationDays?: number;
 
   @ApiPropertyOptional({ example: 500000 })
@@ -43,7 +74,14 @@ export class CreateItineraryDto {
   @Min(0)
   estimatedBudget?: number;
 
-  @ApiProperty({ example: { days: [{ day: 1, activities: [] }] } })
-  @IsObject()
-  scheduleData: Record<string, unknown>;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  sessionId?: string;
+
+  @ApiProperty({ type: [ItineraryScheduleItemDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ItineraryScheduleItemDto)
+  scheduleData: ItineraryScheduleItemDto[];
 }
