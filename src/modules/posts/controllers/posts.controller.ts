@@ -252,6 +252,7 @@ export class PostsController {
       query.page,
       query.limit,
       user?.sub,
+      query.sort,
     );
   }
 
