@@ -23,6 +23,12 @@ enum VerificationStatus {
   REJECTED
 }
 
+enum ArtisanProofType {
+  WORKSHOP_PHOTO
+  CERTIFICATE
+  BUSINESS_LICENSE
+}
+
 enum Region {
   NORTH
   CENTRAL
@@ -84,9 +90,12 @@ model User {
   email        String    @unique
   phoneNumber  String?   @map("phone_number")
   passwordHash String    @map("password_hash")
-  fullName     String    @map("full_name")
-  role         UserRole  @default(MEMBER)
-  avatarUrl    String?   @map("avatar_url")
+  fullName          String              @map("full_name")
+  role              UserRole            @default(MEMBER)
+  isVerifiedArtisan Boolean             @default(false) @map("is_verified_artisan")
+  artisanTickStatus VerificationStatus? @map("artisan_tick_status")
+  artisanVerifiedAt DateTime?           @map("artisan_verified_at")
+  avatarUrl         String?             @map("avatar_url")
   coverUrl     String?   @map("cover_url")
   bio          String?   @db.Text
   isActive     Boolean   @default(true) @map("is_active")
@@ -110,6 +119,8 @@ model User {
   itineraries       Itinerary[]
 
   @@index([role])
+  @@index([isVerifiedArtisan])
+  @@index([artisanTickStatus])
   @@index([isActive])
   @@index([deletedAt])
   @@map("users")
@@ -123,6 +134,7 @@ model ArtisanProfile {
   craftName             String             @map("craft_name")
   yearsOfExperience     Int?               @map("years_of_experience")
   workshopAddress       String?            @map("workshop_address")
+  proofType             ArtisanProofType   @default(WORKSHOP_PHOTO) @map("proof_type")
   businessLicenseNumber String?            @map("business_license_number")
   businessLicenseUrl    String?            @map("business_license_url")
   verificationStatus    VerificationStatus @default(PENDING) @map("verification_status")
