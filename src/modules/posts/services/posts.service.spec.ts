@@ -33,7 +33,7 @@ function makeRawPost(overrides: Partial<Record<string, unknown>> = {}) {
       id: AUTHOR_ID,
       fullName: 'Trần Văn Bảy',
       avatarUrl: 'https://example.com/avatar.jpg',
-      role: UserRole.ARTISAN,
+      role: UserRole.MEMBER,
       artisanProfile: { verificationStatus: VerificationStatus.APPROVED },
     },
     village: {
@@ -144,7 +144,7 @@ describe('PostsService & PostsRepository', () => {
       id: AUTHOR_ID,
       fullName: 'Trần Văn Bảy',
       avatarUrl: 'https://example.com/avatar.jpg',
-      role: 'ARTISAN',
+      role: 'MEMBER',
       isVerifiedArtisan: true,
     });
     expect(result[1].author.isVerifiedArtisan).toBe(false);
@@ -247,7 +247,7 @@ describe('PostsService & PostsRepository', () => {
     it('allows verified Artisan to create a PUBLISHED post with existing village, media, and evidence', async () => {
       prisma.user.findFirst.mockResolvedValue({
         id: AUTHOR_ID,
-        role: UserRole.ARTISAN,
+        role: UserRole.MEMBER,
         isActive: true,
         artisanProfile: { verificationStatus: VerificationStatus.APPROVED },
       });
@@ -390,8 +390,8 @@ describe('PostsService & PostsRepository', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('validates uploaded media MIME types and size limits', () => {
-      const valid = service.processUploadedMedia(
+    it('validates uploaded media MIME types and size limits', async () => {
+      const valid = await service.processUploadedMedia(
         {
           filename: 'abc-123.jpg',
           mimetype: 'image/jpeg',
@@ -403,12 +403,14 @@ describe('PostsService & PostsRepository', () => {
       expect(valid).toEqual({
         url: 'http://localhost:3000/uploads/abc-123.jpg',
         relativeUrl: '/uploads/abc-123.jpg',
+        publicId: null,
+        provider: 'local',
         mediaType: MediaType.IMAGE,
         mimeType: 'image/jpeg',
         size: 1024 * 1024,
       });
 
-      expect(() =>
+      await expect(
         service.processUploadedMedia(
           {
             filename: 'bad.exe',
@@ -418,7 +420,7 @@ describe('PostsService & PostsRepository', () => {
           },
           'http://localhost:3000',
         ),
-      ).toThrow(BadRequestException);
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

@@ -40,6 +40,10 @@ export class CraftVillagesService {
     return village;
   }
 
+  findPublicLibraryMedia(mediaType?: 'IMAGE' | 'VIDEO') {
+    return this.craftVillagesRepository.findPublicLibraryMedia(mediaType);
+  }
+
   async incrementViewCount(id: string) {
     const updated = await this.craftVillagesRepository.incrementViewCount(id);
 

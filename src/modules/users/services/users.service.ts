@@ -43,7 +43,6 @@ export class UsersService {
   ) {
     const isVerifiedArtisan =
       user.isVerifiedArtisan ||
-      user.role === UserRole.ARTISAN ||
       user.artisanProfile?.verificationStatus === VerificationStatus.APPROVED;
     const artisanTickStatus =
       user.artisanTickStatus ??
