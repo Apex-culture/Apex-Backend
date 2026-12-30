@@ -193,7 +193,6 @@ export class AuthService {
   private mapAuthUser(user: UserWithArtisanProfile) {
     const isVerifiedArtisan =
       user.isVerifiedArtisan ||
-      user.role === UserRole.ARTISAN ||
       user.artisanProfile?.verificationStatus === VerificationStatus.APPROVED;
     const artisanTickStatus =
       user.artisanTickStatus ??

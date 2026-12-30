@@ -3,9 +3,11 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { MediaType, PostStatus } from '@prisma/client';
 import { unlinkSync } from 'node:fs';
+import { CloudinaryService } from '../../uploads/cloudinary.service';
 import { CreatePostDto } from '../dto/create-post.dto';
 import { UpdatePostDto } from '../dto/update-post.dto';
 import {
@@ -69,7 +71,10 @@ function safeUnlink(filePath?: string) {
 
 @Injectable()
 export class PostsService {
-  constructor(private readonly postsRepository: PostsRepository) {}
+  constructor(
+    private readonly postsRepository: PostsRepository,
+    @Optional() private readonly cloudinaryService?: CloudinaryService,
+  ) {}
 
   findPublished(options: FindPublishedPostsOptions | string = {}) {
     return this.postsRepository.findPublished(options);
@@ -104,7 +109,10 @@ export class PostsService {
     return post;
   }
 
-  processUploadedMedia(file: UploadedMediaFile | undefined, baseUrl: string) {
+  async processUploadedMedia(
+    file: UploadedMediaFile | undefined,
+    baseUrl: string,
+  ) {
     if (!file) {
       throw new BadRequestException(
         'Vui lòng chọn tệp ảnh hoặc video để tải lên',
@@ -131,11 +139,37 @@ export class PostsService {
       throw new BadRequestException('Video tải lên tối đa 50 MB');
     }
 
+    const mediaType = isImage ? MediaType.IMAGE : MediaType.VIDEO;
+
+    if (this.cloudinaryService) {
+      const stored = await this.cloudinaryService.uploadFile({
+        filePath: file.path,
+        filename: file.filename,
+        mimeType: file.mimetype,
+        size: file.size,
+        originalName: file.originalname,
+        baseUrl,
+        folder: 'posts',
+        mediaType,
+      });
+      return {
+        url: stored.url,
+        relativeUrl: stored.relativeUrl,
+        publicId: stored.publicId,
+        provider: stored.provider,
+        mediaType,
+        mimeType: stored.mimeType,
+        size: stored.size,
+      };
+    }
+
     const relativeUrl = `/uploads/${file.filename}`;
     return {
       url: `${baseUrl}${relativeUrl}`,
       relativeUrl,
-      mediaType: isImage ? MediaType.IMAGE : MediaType.VIDEO,
+      publicId: null,
+      provider: 'local' as const,
+      mediaType,
       mimeType: file.mimetype,
       size: file.size,
     };

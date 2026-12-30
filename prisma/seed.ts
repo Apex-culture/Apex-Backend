@@ -332,7 +332,10 @@ async function main() {
       where: { email: artisanEmail },
       update: {
         fullName: artisanName,
-        role: UserRole.ARTISAN,
+        role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: 'APPROVED',
+      artisanVerifiedAt: new Date(),
         bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
         avatarUrl:
           'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
@@ -342,7 +345,10 @@ async function main() {
         email: artisanEmail,
         passwordHash: artisanPasswordHash,
         fullName: artisanName,
-        role: UserRole.ARTISAN,
+        role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: 'APPROVED',
+      artisanVerifiedAt: new Date(),
         bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
         avatarUrl:
           'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
@@ -390,14 +396,20 @@ async function main() {
     where: { email: 'nghenhan.bay@apex.local' },
     update: {
       fullName: 'Trần Văn Bảy',
-      role: UserRole.ARTISAN,
+      role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: 'APPROVED',
+      artisanVerifiedAt: new Date(),
       isActive: true,
     },
     create: {
       email: 'nghenhan.bay@apex.local',
       passwordHash: demoPasswordHash,
       fullName: 'Trần Văn Bảy',
-      role: UserRole.ARTISAN,
+      role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: 'APPROVED',
+      artisanVerifiedAt: new Date(),
       bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
       avatarUrl:
         'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',

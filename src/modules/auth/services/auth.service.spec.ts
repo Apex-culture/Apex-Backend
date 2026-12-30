@@ -266,13 +266,16 @@ describe('AuthService', () => {
   it('should return current user profile on getMe', async () => {
     authRepository.findUserById.mockResolvedValue({
       ...mockUser,
-      role: UserRole.ARTISAN,
+      role: UserRole.MEMBER,
+      isVerifiedArtisan: true,
+      artisanTickStatus: VerificationStatus.APPROVED,
     });
 
     const result = await service.getMe(mockUser.id);
 
     expect(result.id).toBe(mockUser.id);
-    expect(result.role).toBe(UserRole.ARTISAN);
+    expect(result.role).toBe(UserRole.MEMBER);
+    expect(result.isVerifiedArtisan).toBe(true);
   });
 
   it('should revoke all user refresh tokens if a revoked refresh token is reused', async () => {

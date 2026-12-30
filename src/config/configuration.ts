@@ -53,5 +53,11 @@ export default () => {
       ttl: parseInt(process.env.THROTTLE_TTL || '60000', 10),
       limit: parseInt(process.env.THROTTLE_LIMIT || '60', 10),
     },
+    cloudinary: {
+      cloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim() || '',
+      apiKey: process.env.CLOUDINARY_API_KEY?.trim() || '',
+      apiSecret: process.env.CLOUDINARY_API_SECRET?.trim() || '',
+      folder: process.env.CLOUDINARY_FOLDER?.trim() || 'apex-culture',
+    },
   };
 };

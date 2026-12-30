@@ -98,13 +98,64 @@ export class CraftVillagesRepository {
 
     if (!village) return null;
 
+    const media = await this.prisma.$queryRaw<
+      Array<{
+        id: string;
+        mediaType: 'IMAGE' | 'VIDEO';
+        category: string;
+        title: string | null;
+        caption: string | null;
+        url: string;
+        thumbnailUrl: string | null;
+        platform: string | null;
+        duration: string | null;
+        sourceName: string | null;
+        licenseCredit: string | null;
+      }>
+    >`
+      SELECT id, media_type AS "mediaType", category, title, caption,
+             url, thumbnail_url AS "thumbnailUrl", platform, duration,
+             source_name AS "sourceName", license_credit AS "licenseCredit"
+      FROM village_media
+      WHERE village_id = ${village.id}::uuid AND is_active = true
+      ORDER BY media_type ASC, sort_order ASC
+    `;
+
     const { savedByUsers, ...publicVillage } = village;
     const isBookmarked = Boolean(savedByUsers?.length);
     return {
       ...publicVillage,
+      media,
       is_bookmarked: isBookmarked,
       isBookmarked,
     };
+  }
+
+  findPublicLibraryMedia(mediaType?: 'IMAGE' | 'VIDEO') {
+    if (mediaType) {
+      return this.prisma.$queryRaw`
+        SELECT m.id, m.village_id AS "villageId", v.name AS "villageName", v.slug AS "villageSlug",
+               m.media_type AS "mediaType", m.category, m.title, m.caption,
+               m.url, m.thumbnail_url AS "thumbnailUrl", m.platform, m.duration,
+               m.source_name AS "sourceName", m.license_credit AS "licenseCredit"
+        FROM village_media m
+        JOIN craft_villages v ON v.id = m.village_id
+        WHERE m.is_active = true
+          AND v.deleted_at IS NULL
+          AND m.media_type = ${mediaType}::"MediaType"
+        ORDER BY m.sort_order ASC, v.name ASC
+      `;
+    }
+    return this.prisma.$queryRaw`
+      SELECT m.id, m.village_id AS "villageId", v.name AS "villageName", v.slug AS "villageSlug",
+             m.media_type AS "mediaType", m.category, m.title, m.caption,
+             m.url, m.thumbnail_url AS "thumbnailUrl", m.platform, m.duration,
+             m.source_name AS "sourceName", m.license_credit AS "licenseCredit"
+      FROM village_media m
+      JOIN craft_villages v ON v.id = m.village_id
+      WHERE m.is_active = true AND v.deleted_at IS NULL
+      ORDER BY m.media_type DESC, m.sort_order ASC
+    `;
   }
 
   async incrementViewCount(id: string) {

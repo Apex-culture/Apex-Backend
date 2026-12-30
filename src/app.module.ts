@@ -20,6 +20,7 @@ import { ItinerariesModule } from './modules/itineraries/itineraries.module';
 import { PostsModule } from './modules/posts/posts.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { SearchModule } from './modules/search/search.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
 import { UsersModule } from './modules/users/users.module';
 import { VillageExperiencesModule } from './modules/village-experiences/village-experiences.module';
 
@@ -50,6 +51,7 @@ import { VillageExperiencesModule } from './modules/village-experiences/village-
     InteractionsModule,
     ReportsModule,
     SearchModule,
+    UploadsModule,
     AiTripPlannerModule,
     ItinerariesModule,
     AdminModule,

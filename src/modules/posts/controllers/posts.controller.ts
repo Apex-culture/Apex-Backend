@@ -126,7 +126,7 @@ export class PostsController {
 
   @Post('media')
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary:
       'Upload an image (JPG/PNG/WEBP, max 10MB) or video (MP4/MOV/WEBM, max 50MB) for a post or evidence',
@@ -185,7 +185,7 @@ export class PostsController {
 
   @Post()
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary:
       'Create a new community post (PUBLISHED or PRIVATE) with media and evidence sources',
@@ -196,7 +196,7 @@ export class PostsController {
 
   @Patch(':postId')
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary:
       'Update own post (edits on PUBLISHED posts go live immediately with isEdited=true)',
@@ -211,7 +211,7 @@ export class PostsController {
 
   @Delete(':postId')
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary: 'Soft-delete own post',
   })
@@ -242,7 +242,7 @@ export class PostsController {
 
   @Post(':postId/comments')
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Create a new comment on a published post' })
   createComment(
     @CurrentUser() user: JwtPayload,

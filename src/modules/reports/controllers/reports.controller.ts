@@ -22,7 +22,7 @@ export class ReportsController {
   }
 
   @Post()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary: 'Submit a violation report for a comment or post',
   })
