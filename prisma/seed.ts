@@ -72,15 +72,15 @@ async function main() {
       address: 'Xã Bát Tràng, Huyện Gia Lâm',
       province: 'Hà Nội',
       region: Region.NORTH,
-      latitude: 20.9765,
-      longitude: 105.9154,
+      latitude: 20.9900848,
+      longitude: 105.9130156,
       openingHours: '08:00 - 17:30',
       estimatedCost: 150000,
       visitDurationMinutes: 180,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599324/apex/seed/seed-1-da6f7f4d43.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599325/apex/seed/seed-2-b8d0155569.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -96,15 +96,15 @@ async function main() {
       address: 'Phường Vạn Phúc, Quận Hà Đông',
       province: 'Hà Nội',
       region: Region.NORTH,
-      latitude: 20.9776,
-      longitude: 105.7745,
+      latitude: 20.9803574,
+      longitude: 105.7756187,
       openingHours: '08:00 - 18:00',
       estimatedCost: 100000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599325/apex/seed/seed-3-48367626bb.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599326/apex/seed/seed-4-5a1d441f49.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -120,15 +120,15 @@ async function main() {
       address: 'Xã Cẩm Kim, Thành phố Hội An',
       province: 'Quảng Nam',
       region: Region.CENTRAL,
-      latitude: 15.8703,
-      longitude: 108.3168,
+      latitude: 15.865593,
+      longitude: 108.3256188,
       openingHours: '08:00 - 17:00',
       estimatedCost: 120000,
       visitDurationMinutes: 150,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599327/apex/seed/seed-5-20b868ab95.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599327/apex/seed/seed-6-8f33d78bea.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -144,15 +144,15 @@ async function main() {
       address: 'Xã Định Yên, Huyện Lấp Vò',
       province: 'Đồng Tháp',
       region: Region.SOUTH,
-      latitude: 10.3046,
-      longitude: 105.6277,
+      latitude: 10.3112093,
+      longitude: 105.5388145,
       openingHours: '07:30 - 17:00',
       estimatedCost: 80000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599328/apex/seed/seed-7-5516dc398e.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599329/apex/seed/seed-8-52163f9218.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -169,15 +169,15 @@ async function main() {
       address: 'Phường Thanh Hà, Thành phố Hội An',
       province: 'Quảng Nam',
       region: Region.CENTRAL,
-      latitude: 15.8775,
-      longitude: 108.3056,
+      latitude: 15.8832622,
+      longitude: 108.3314662,
       openingHours: '08:00 - 17:30',
       estimatedCost: 70000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599329/apex/seed/seed-9-9cf9940ed2.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599330/apex/seed/seed-10-6860353b95.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -194,15 +194,15 @@ async function main() {
       address: 'Phường Hòa Hải, Quận Ngũ Hành Sơn',
       province: 'Đà Nẵng',
       region: Region.CENTRAL,
-      latitude: 16.0031,
-      longitude: 108.2634,
+      latitude: 16.0009523,
+      longitude: 108.2666434,
       openingHours: '08:00 - 18:00',
       estimatedCost: 90000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599331/apex/seed/seed-11-266463508a.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599331/apex/seed/seed-12-3ef0edc01f.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -219,15 +219,15 @@ async function main() {
       address: 'Xã Hòa Tiến, Huyện Hòa Vang',
       province: 'Đà Nẵng',
       region: Region.CENTRAL,
-      latitude: 15.984,
-      longitude: 108.191,
+      latitude: 15.9906557,
+      longitude: 108.1601436,
       openingHours: '07:30 - 17:00',
       estimatedCost: 60000,
       visitDurationMinutes: 90,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599328/apex/seed/seed-7-5516dc398e.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1590422749897-47036da0b0ff?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599329/apex/seed/seed-8-52163f9218.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -244,15 +244,15 @@ async function main() {
       address: 'Phường Song Hồ, Thị xã Thuận Thành',
       province: 'Bắc Ninh',
       region: Region.NORTH,
-      latitude: 21.0734,
-      longitude: 106.0912,
+      latitude: 21.0632615,
+      longitude: 106.0835963,
       openingHours: '08:00 - 17:30',
       estimatedCost: 100000,
       visitDurationMinutes: 120,
       thumbnailUrl:
-        'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1000&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599332/apex/seed/seed-13-51b144a68c.jpg',
       coverImageUrl:
-        'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599333/apex/seed/seed-14-19da93d3ec.jpg',
       isVerified: true,
       status: VillageStatus.ACTIVE,
     },
@@ -338,7 +338,7 @@ async function main() {
       artisanVerifiedAt: new Date(),
         bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
         avatarUrl:
-          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599333/apex/seed/seed-15-1c7bbe829e.jpg',
         isActive: true,
       },
       create: {
@@ -351,7 +351,7 @@ async function main() {
       artisanVerifiedAt: new Date(),
         bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
         avatarUrl:
-          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599333/apex/seed/seed-15-1c7bbe829e.jpg',
         isActive: true,
       },
     });
@@ -412,7 +412,7 @@ async function main() {
       artisanVerifiedAt: new Date(),
       bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
       avatarUrl:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599334/apex/seed/seed-16-4cb78482d4.jpg',
       isActive: true,
     },
   });
@@ -450,7 +450,7 @@ async function main() {
       role: UserRole.MEMBER,
       bio: 'Yêu thích du lịch văn hóa và khám phá làng nghề truyền thống Việt Nam.',
       avatarUrl:
-        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80',
+        'https://res.cloudinary.com/czu1wgln/image/upload/v1798599335/apex/seed/seed-17-ff4bc7eda8.jpg',
       isActive: true,
     },
   });
@@ -471,7 +471,7 @@ async function main() {
         isVerified: true,
         publishedAt: new Date('2026-12-25T07:00:00.000Z'),
         imageUrl:
-          'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=900&q=80',
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599335/apex/seed/seed-18-796f7a082d.jpg',
         initialComment: {
           authorId: demoMember.id,
           content:
@@ -488,7 +488,7 @@ async function main() {
         isVerified: true,
         publishedAt: new Date('2026-12-24T10:30:00.000Z'),
         imageUrl:
-          'https://images.unsplash.com/photo-1610701596007-11502861dcfa?w=900&q=80',
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599336/apex/seed/seed-19-5cebe24c41.jpg',
         initialComment: {
           authorId: demoArtisan.id,
           content:
@@ -505,7 +505,7 @@ async function main() {
         isVerified: false,
         publishedAt: new Date('2026-12-23T08:15:00.000Z'),
         imageUrl:
-          'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=900&q=80',
+          'https://res.cloudinary.com/czu1wgln/image/upload/v1798599337/apex/seed/seed-20-2cb45dbcaa.jpg',
         initialComment: null,
       },
     ];
