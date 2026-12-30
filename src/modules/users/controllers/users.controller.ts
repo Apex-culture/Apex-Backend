@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -48,6 +49,14 @@ export class UsersController {
     @Body() dto: RequestArtisanVerificationDto,
   ) {
     return this.usersService.requestArtisanVerification(userId, dto);
+  }
+
+  @Delete('me/artisan-verification')
+  @ApiOperation({
+    summary: 'Withdraw a PENDING Artisan verification tick request',
+  })
+  withdrawArtisanVerification(@CurrentUser('sub') userId: string) {
+    return this.usersService.withdrawArtisanVerification(userId);
   }
 
   @Get('me/posts')

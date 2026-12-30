@@ -3,7 +3,11 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { UserRole, VerificationStatus } from '@prisma/client';
+import {
+  ArtisanProofType,
+  UserRole,
+  VerificationStatus,
+} from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { UsersRepository } from '../repositories/users.repository';
 import { UsersService } from './users.service';
@@ -36,6 +40,8 @@ describe('UsersService', () => {
       findByIdWithAuth: jest.fn(),
       findByEmailExcludingUser: jest.fn(),
       updateProfile: jest.fn(),
+      submitArtisanVerification: jest.fn(),
+      withdrawArtisanVerification: jest.fn(),
       findMyPosts: jest.fn(),
       findMySaved: jest.fn(),
     } as unknown as jest.Mocked<UsersRepository>;
@@ -62,6 +68,10 @@ describe('UsersService', () => {
         id: 'ap-1',
         verificationStatus: VerificationStatus.APPROVED,
         craftName: 'Gốm Thanh Hà',
+        craftVillageId: null,
+        craftVillage: null,
+        yearsOfExperience: null,
+        proofType: ArtisanProofType.WORKSHOP_PHOTO,
         workshopAddress: null,
         businessLicenseNumber: null,
         businessLicenseUrl: null,
@@ -93,6 +103,10 @@ describe('UsersService', () => {
         id: 'ap-2',
         verificationStatus: VerificationStatus.APPROVED,
         craftName: 'Làm hương',
+        craftVillageId: null,
+        craftVillage: null,
+        yearsOfExperience: null,
+        proofType: ArtisanProofType.WORKSHOP_PHOTO,
         workshopAddress: null,
         businessLicenseNumber: null,
         businessLicenseUrl: null,
@@ -177,5 +191,38 @@ describe('UsersService', () => {
         passwordHash: expect.any(String),
       }),
     );
+  });
+
+  it('should block overwriting artisan verification while PENDING', async () => {
+    mockRepo.findProfileById.mockResolvedValue({
+      ...baseUser,
+      artisanTickStatus: VerificationStatus.PENDING,
+    });
+
+    await expect(
+      usersService.requestArtisanVerification('usr-01', {
+        phoneNumber: '0905412868',
+        craftVillageType: 'Làng gốm Thanh Hà',
+        proofType: ArtisanProofType.WORKSHOP_PHOTO,
+        businessLicenseUrl: 'xuong.jpg',
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('should withdraw a PENDING artisan verification request', async () => {
+    mockRepo.findProfileById.mockResolvedValue({
+      ...baseUser,
+      artisanTickStatus: VerificationStatus.PENDING,
+    });
+    mockRepo.withdrawArtisanVerification.mockResolvedValue({
+      ...baseUser,
+      artisanTickStatus: null,
+      isVerifiedArtisan: false,
+      artisanProfile: null,
+    });
+
+    const result = await usersService.withdrawArtisanVerification('usr-01');
+    expect(result.artisanTickStatus).toBeNull();
+    expect(mockRepo.withdrawArtisanVerification).toHaveBeenCalledWith('usr-01');
   });
 });

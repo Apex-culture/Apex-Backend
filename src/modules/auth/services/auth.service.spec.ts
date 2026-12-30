@@ -109,6 +109,7 @@ describe('AuthService', () => {
         craftName: 'Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)',
         yearsOfExperience: null,
         workshopAddress: null,
+        proofType: 'WORKSHOP_PHOTO',
         businessLicenseNumber: null,
         businessLicenseUrl: 'giay-phep-ho-kinh-doanh-gom.jpg',
         verificationStatus: VerificationStatus.PENDING,

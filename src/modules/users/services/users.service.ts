@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PostStatus, UserRole, VerificationStatus } from '@prisma/client';
+import {
+  ArtisanProofType,
+  PostStatus,
+  UserRole,
+  VerificationStatus,
+} from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { RequestArtisanVerificationDto } from '../dto/request-artisan-verification.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
@@ -71,6 +76,10 @@ export class UsersService {
         ? {
             id: user.artisanProfile.id,
             craftName: user.artisanProfile.craftName,
+            craftVillageId: user.artisanProfile.craftVillageId,
+            craftVillage: user.artisanProfile.craftVillage,
+            yearsOfExperience: user.artisanProfile.yearsOfExperience,
+            proofType: user.artisanProfile.proofType,
             workshopAddress: user.artisanProfile.workshopAddress,
             businessLicenseNumber: user.artisanProfile.businessLicenseNumber,
             businessLicenseUrl: user.artisanProfile.businessLicenseUrl,
@@ -103,20 +112,51 @@ export class UsersService {
       );
     }
 
+    if (
+      existing.artisanTickStatus === VerificationStatus.PENDING ||
+      existing.artisanProfile?.verificationStatus === VerificationStatus.PENDING
+    ) {
+      throw new ConflictException(
+        'Hồ sơ đang chờ Admin xét duyệt. Vui lòng rút lại yêu cầu trước khi gửi bản mới.',
+      );
+    }
+
     const updated = await this.usersRepository.submitArtisanVerification(
       userId,
       {
         phoneNumber: dto.phoneNumber.trim(),
         craftName: dto.craftVillageType.trim(),
         artisanTitle: dto.artisanTitle?.trim(),
+        yearsOfExperience: dto.yearsOfExperience ?? null,
         craftVillageId: dto.craftVillageId ?? null,
         craftTypeId: dto.craftTypeId ?? null,
         workshopAddress: dto.workshopAddress?.trim() || null,
+        proofType: dto.proofType ?? ArtisanProofType.WORKSHOP_PHOTO,
         businessLicenseNumber: dto.businessLicenseNumber?.trim() || null,
         businessLicenseUrl: dto.businessLicenseUrl.trim(),
       },
     );
 
+    return this.formatProfile(updated);
+  }
+
+  async withdrawArtisanVerification(userId: string) {
+    const existing = await this.usersRepository.findProfileById(userId);
+    if (!existing) {
+      throw new NotFoundException('Không tìm thấy hồ sơ người dùng.');
+    }
+
+    if (
+      existing.artisanTickStatus !== VerificationStatus.PENDING &&
+      existing.artisanProfile?.verificationStatus !== VerificationStatus.PENDING
+    ) {
+      throw new BadRequestException(
+        'Hiện không có hồ sơ đang chờ duyệt để rút lại.',
+      );
+    }
+
+    const updated =
+      await this.usersRepository.withdrawArtisanVerification(userId);
     return this.formatProfile(updated);
   }
 

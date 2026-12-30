@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { PostStatus, VerificationStatus } from '@prisma/client';
+import {
+  ArtisanProofType,
+  PostStatus,
+  VerificationStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { UpdateUserDto } from '../dto/update-user.dto';
 
@@ -25,6 +29,9 @@ const PROFILE_SELECT = {
       id: true,
       verificationStatus: true,
       craftName: true,
+      craftVillageId: true,
+      yearsOfExperience: true,
+      proofType: true,
       workshopAddress: true,
       businessLicenseNumber: true,
       businessLicenseUrl: true,
@@ -35,6 +42,14 @@ const PROFILE_SELECT = {
           id: true,
           name: true,
           slug: true,
+        },
+      },
+      craftVillage: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          province: true,
         },
       },
     },
@@ -122,9 +137,11 @@ export class UsersRepository {
       phoneNumber: string;
       craftName: string;
       artisanTitle?: string;
+      yearsOfExperience?: number | null;
       craftVillageId?: string | null;
       craftTypeId?: string | null;
       workshopAddress?: string | null;
+      proofType: ArtisanProofType;
       businessLicenseNumber?: string | null;
       businessLicenseUrl: string;
     },
@@ -135,9 +152,11 @@ export class UsersRepository {
         create: {
           userId,
           craftName: data.craftName,
+          yearsOfExperience: data.yearsOfExperience ?? null,
           craftVillageId: data.craftVillageId ?? null,
           craftTypeId: data.craftTypeId ?? null,
           workshopAddress: data.workshopAddress ?? null,
+          proofType: data.proofType,
           businessLicenseNumber: data.businessLicenseNumber ?? null,
           businessLicenseUrl: data.businessLicenseUrl,
           verificationStatus: VerificationStatus.PENDING,
@@ -147,9 +166,11 @@ export class UsersRepository {
         },
         update: {
           craftName: data.craftName,
+          yearsOfExperience: data.yearsOfExperience ?? null,
           craftVillageId: data.craftVillageId ?? null,
           craftTypeId: data.craftTypeId ?? null,
           workshopAddress: data.workshopAddress ?? null,
+          proofType: data.proofType,
           businessLicenseNumber: data.businessLicenseNumber ?? null,
           businessLicenseUrl: data.businessLicenseUrl,
           verificationStatus: VerificationStatus.PENDING,
@@ -166,6 +187,24 @@ export class UsersRepository {
           ...(data.artisanTitle ? { bio: data.artisanTitle } : {}),
           isVerifiedArtisan: false,
           artisanTickStatus: VerificationStatus.PENDING,
+          artisanVerifiedAt: null,
+        },
+        select: PROFILE_SELECT,
+      });
+    });
+  }
+
+  async withdrawArtisanVerification(userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.artisanProfile.deleteMany({
+        where: { userId, verificationStatus: VerificationStatus.PENDING },
+      });
+
+      return tx.user.update({
+        where: { id: userId },
+        data: {
+          isVerifiedArtisan: false,
+          artisanTickStatus: null,
           artisanVerifiedAt: null,
         },
         select: PROFILE_SELECT,
