@@ -13,7 +13,6 @@ datasource db {
 
 enum UserRole {
   MEMBER
-  ARTISAN
   ADMIN
 }
 
@@ -216,6 +215,7 @@ model CraftVillage {
 
   craftType       CraftType           @relation(fields: [craftTypeId], references: [id], onDelete: Restrict)
   experiences     VillageExperience[]
+  media           VillageMedia[]
   artisanProfiles ArtisanProfile[]
   posts           Post[]
   savedByUsers    SavedVillage[]
@@ -250,6 +250,34 @@ model VillageExperience {
   @@index([isActive])
   @@index([deletedAt])
   @@map("village_experiences")
+}
+
+model VillageMedia {
+  id            String    @id @default(uuid()) @db.Uuid
+  villageId     String    @map("village_id") @db.Uuid
+  mediaType     MediaType @map("media_type")
+  category      String    @default("overview")
+  title         String?
+  caption       String?
+  url           String
+  thumbnailUrl  String?   @map("thumbnail_url")
+  platform      String?
+  duration      String?
+  sourceName    String?   @map("source_name")
+  licenseCredit String?   @map("license_credit")
+  sortOrder     Int       @default(0) @map("sort_order")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  village CraftVillage @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  @@unique([villageId, mediaType, url])
+  @@index([villageId])
+  @@index([mediaType])
+  @@index([category])
+  @@index([isActive])
+  @@map("village_media")
 }
 
 // ============================================================================

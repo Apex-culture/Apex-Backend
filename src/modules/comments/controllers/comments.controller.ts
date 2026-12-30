@@ -50,7 +50,7 @@ export class CommentsController {
 
   @Post()
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Create a new comment under a published post' })
   create(@CurrentUser() user: JwtPayload, @Body() dto: CreateCommentDto) {
     return this.commentsService.createComment(
@@ -63,7 +63,7 @@ export class CommentsController {
 
   @Patch(':commentId')
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Edit own active comment (sets isEdited=true)' })
   update(
     @CurrentUser() user: JwtPayload,
@@ -76,7 +76,7 @@ export class CommentsController {
   @Delete(':commentId')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary: 'Soft-delete own comment (or any comment as Admin)',
   })
@@ -89,7 +89,7 @@ export class CommentsController {
 
   @Post(':commentId/report')
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({
     summary: 'Report an inappropriate comment written by another user',
   })
