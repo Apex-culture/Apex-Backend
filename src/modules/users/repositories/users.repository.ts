@@ -360,14 +360,20 @@ export class UsersRepository {
             select: {
               id: true,
               title: true,
+              content: true,
+              isVerified: true,
               likesCount: true,
               commentsCount: true,
+              sharesCount: true,
+              publishedAt: true,
+              createdAt: true,
               author: {
                 select: {
                   id: true,
                   fullName: true,
                   avatarUrl: true,
                   role: true,
+                  isVerifiedArtisan: true,
                 },
               },
               village: {
@@ -375,6 +381,16 @@ export class UsersRepository {
                   id: true,
                   name: true,
                   slug: true,
+                  province: true,
+                },
+              },
+              media: {
+                orderBy: { sortOrder: 'asc' },
+                select: {
+                  id: true,
+                  mediaType: true,
+                  url: true,
+                  caption: true,
                 },
               },
             },
@@ -392,6 +408,7 @@ export class UsersRepository {
       posts: postBookmarks.map((item) => ({
         bookmarkId: item.id,
         savedAt: item.createdAt,
+        isBookmarked: true,
         ...item.post,
       })),
     };

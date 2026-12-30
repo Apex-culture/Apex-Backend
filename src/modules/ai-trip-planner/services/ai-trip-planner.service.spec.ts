@@ -87,10 +87,9 @@ describe('AiTripPlannerService (AV-21)', () => {
 
     expect(result.matched).toBe(true);
     expect(result.mode).toBe('mock');
-    expect(result.itinerary).toHaveLength(3);
-    expect(result.itinerary[0].period).toBe('morning');
-    expect(result.itinerary[1].period).toBe('noon');
-    expect(result.itinerary[2].period).toBe('afternoon');
+    expect(result.itinerary.length).toBeGreaterThanOrEqual(3);
+    expect(result.itinerary.some((s) => s.slotType === 'travel')).toBe(true);
+    expect(result.itinerary.some((s) => s.slotType === 'visit')).toBe(true);
     expect(result.villages[0].slug).toBe('lang-chieu-dinh-yen');
     expect(result.preferences.budgetText).toBe('300k');
   });
@@ -171,8 +170,8 @@ describe('AiTripPlannerService (AV-21)', () => {
     expect(result.itinerary[0].timeRange).toContain('07:30');
     expect(result.itinerary[0].activity).toContain('Ô tô');
     expect(result.itinerary[0].activity).toContain('3 người');
-    expect(result.itinerary[1].activity).toContain('Đặc sản địa phương');
-    expect(result.itinerary[2].activity).toContain('Phố cổ Hội An');
+    expect(result.itinerary.some((s) => s.activity.includes('Đặc sản địa phương'))).toBe(true);
+    expect(result.itinerary.some((s) => s.activity.includes('Phố cổ Hội An'))).toBe(true);
   });
 
   it('filters by destinationProvinces, reads past trips, and inserts planned itinerary for authenticated user', async () => {
@@ -239,7 +238,8 @@ describe('AiTripPlannerService (AV-21)', () => {
     expect(result.budgetWarning?.isInsufficient).toBe(true);
     expect(result.budgetWarning?.deficitVnd).toBeGreaterThan(0);
     expect(result.budgetWarning?.costSavingTips.length).toBeGreaterThan(0);
-    expect(result.reply).toContain('tiết kiệm tối đa');
+    expect(result.itinerary.some((s) => s.day === 5)).toBe(true);
+    expect(result.itinerary.some((s) => s.slotType === 'checkin')).toBe(true);
   });
 
   it('returns on-demand hotel and restaurant suggestions with reference price ranges', async () => {

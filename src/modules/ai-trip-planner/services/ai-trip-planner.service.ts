@@ -6,6 +6,8 @@ import { SendChatMessageDto, TripIntakeDto } from '../dto/send-chat-message.dto'
 import { AiTripPlannerRepository } from '../repositories/ai-trip-planner.repository';
 
 export interface ItinerarySlot {
+  day?: number;
+  slotType?: 'travel' | 'checkin' | 'visit' | 'dining' | 'custom';
   period: 'morning' | 'noon' | 'afternoon';
   label: string;
   timeRange: string;
@@ -53,6 +55,8 @@ export interface NearbyPlaceItem {
   distanceText: string;
   priceRange: string;
   highlight: string;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface NearbyPlacesResponse {
@@ -449,32 +453,19 @@ function buildMockItinerary(
   intake?: TripIntakeDto,
   budgetWarning?: BudgetWarningRef | null,
 ): { reply: string; itinerary: ItinerarySlot[] } {
+  const days = inferDurationDays(intake, durationLabel);
   const primary = orderedVillages[0];
-  const secondary = orderedVillages[1];
-  const primaryExp = primary.experiences[0]?.title;
-  const secondaryExp = secondary?.experiences[0]?.title;
-
-  const transportSummary = [
-    intake?.intercityTransport
-      ? `chặng đến: ${intake.intercityTransport}`
-      : null,
-    intake?.localTransport
-      ? `tại chỗ: ${intake.localTransport}`
-      : intake?.transportMode
-        ? intake.transportMode
-        : null,
-  ]
-    .filter(Boolean)
-    .join(', ');
-
-  const departText = intake?.departureLocation
-    ? `Xuất phát từ ${intake.departureLocation}${transportSummary ? ` (${transportSummary})` : ''} tới `
-    : 'Di chuyển tới ';
   const groupText = intake?.participantsCount
     ? ` (${intake.participantsCount} người)`
     : '';
-  const startLabel = intake?.startTime || '08:30';
-  const endLabel = intake?.endTime || '16:30';
+  const startLabel = intake?.startTime || '08:00';
+  const endLabel = intake?.endTime || '17:00';
+
+  const intercity = intake?.intercityTransport?.trim();
+  const local =
+    intake?.localTransport?.trim() || intake?.transportMode?.trim();
+  const hasIntercity =
+    Boolean(intercity) && !normalizeVi(intercity ?? '').includes('khong can');
 
   const diningText = intake?.diningPreference
     ? ` Ưu tiên ăn uống: ${intake.diningPreference}.`
@@ -487,45 +478,109 @@ function buildMockItinerary(
       ? ` Kết hợp ghé: ${intake.desiredPlaces.join(', ')} trên cùng tuyến.`
       : '';
 
-  let strategyNote = '';
-  if (budgetWarning?.isInsufficient) {
-    if (intake?.budgetStrategy === 'shorten_days') {
-      strategyNote = ` Đã điều chỉnh gợi ý rút gọn còn ${budgetWarning.suggestedDays} ngày để vừa ngân sách ${budgetText ?? ''}.`;
-    } else if (intake?.budgetStrategy === 'budget_optimize') {
-      strategyNote =
-        ' Đã chuyển sang phương án tiết kiệm tối đa (xe khách/xe máy, quán bình dân, ưu tiên làng nghề miễn phí).';
-    } else {
-      strategyNote = ` Lưu ý: ${budgetWarning.message}`;
-    }
+  const itinerary: ItinerarySlot[] = [];
+
+  // Ngày 1: Tách riêng Di chuyển -> Tham quan -> Ăn trưa -> Check-in khách sạn (14:00) -> Tham quan chiều
+  itinerary.push({
+    day: 1,
+    slotType: 'travel',
+    period: 'morning',
+    label: 'Ngày 1 · Di chuyển đến điểm đến',
+    timeRange: `${startLabel} – 09:30`,
+    activity: `${intake?.departureLocation ? `Xuất phát từ ${intake.departureLocation}` : 'Xuất phát'}${hasIntercity ? ` bằng ${intercity}` : ''} đến khu vực ${primary.province}${groupText}.${local ? ` Nhận phương tiện di chuyển tại chỗ: ${local}.` : ''}`,
+  });
+
+  const firstExp = primary.experiences[0]?.title;
+  itinerary.push({
+    day: 1,
+    slotType: 'visit',
+    period: 'morning',
+    label: `Ngày 1 · Tham quan ${primary.name}`,
+    timeRange: '09:45 – 11:45',
+    activity: `Tham quan ${primary.name} (${primary.address}). Giờ mở cửa: ${primary.openingHours || 'Đang cập nhật'}. ${firstExp ? `Trải nghiệm nổi bật: ${firstExp}.` : 'Tìm hiểu quy trình thủ công truyền thống và giao lưu cùng nghệ nhân.'}`,
+    villageSlug: primary.slug,
+  });
+
+  itinerary.push({
+    day: 1,
+    slotType: 'dining',
+    period: 'noon',
+    label: 'Ngày 1 · Nghỉ trưa & Ẩm thực',
+    timeRange: '11:45 – 13:30',
+    activity: `Nghỉ trưa và thưởng thức đặc sản địa phương khu vực ${primary.province}.${diningText}${restText}`,
+  });
+
+  if (days >= 2 || hasIntercity) {
+    itinerary.push({
+      day: 1,
+      slotType: 'checkin',
+      period: 'noon',
+      label: 'Ngày 1 · Check-in khách sạn',
+      timeRange: '13:30 – 14:15',
+      activity: `Làm thủ tục nhận phòng khách sạn / homestay gần khu vực ${primary.province} và nghỉ ngơi. Lưu ý: Giờ check-in tiêu chuẩn của hầu hết khách sạn là từ 14:00 (nếu đến sớm hơn, bạn có thể gửi hành lý tại lễ tân trước khi đi tham quan).`,
+    });
   }
 
-  const itinerary: ItinerarySlot[] = [
-    {
+  const day1AfternoonVillage =
+    days === 1 && orderedVillages[1] ? orderedVillages[1] : primary;
+  const day1AfternoonExp = day1AfternoonVillage.experiences[0]?.title;
+  itinerary.push({
+    day: 1,
+    slotType: 'visit',
+    period: 'afternoon',
+    label: `Ngày 1 · Trải nghiệm ${day1AfternoonVillage.name}`,
+    timeRange: `${days >= 2 || hasIntercity ? '14:30' : '13:30'} – ${endLabel}`,
+    activity: `${day1AfternoonVillage.id !== primary.id ? `Di chuyển thuận tuyến tới ${day1AfternoonVillage.name} (${day1AfternoonVillage.address}). ` : `Tiếp tục khám phá ${day1AfternoonVillage.name}. `}${day1AfternoonExp ? `Hoạt động gợi ý: ${day1AfternoonExp}.` : 'Xem công đoạn hoàn thiện sản phẩm và chụp ảnh lưu niệm.'}${extraPlaces} Chi phí tham khảo: ${formatCost(day1AfternoonVillage.estimatedCost !== null ? Number(day1AfternoonVillage.estimatedCost) : null)}.`,
+    villageSlug: day1AfternoonVillage.slug,
+  });
+
+  // Các ngày tiếp theo (Ngày 2 -> Ngày N)
+  for (let d = 2; d <= days; d++) {
+    const vMorning =
+      orderedVillages[(d - 1) % orderedVillages.length] ?? primary;
+    const vAfternoon =
+      orderedVillages[d % orderedVillages.length] ?? vMorning;
+    const isLastDay = d === days;
+
+    itinerary.push({
+      day: d,
+      slotType: 'visit',
       period: 'morning',
-      label: 'Buổi sáng',
-      timeRange: `${startLabel} – 11:30`,
-      activity: `${departText}${primary.name} (${primary.address})${groupText}. Giờ mở cửa: ${primary.openingHours || 'Đang cập nhật'}. ${primaryExp ? `Trải nghiệm nổi bật: ${primaryExp}.` : 'Tham quan không gian nghề truyền thống và trò chuyện cùng nghệ nhân.'}`,
-      villageSlug: primary.slug,
-    },
-    {
+      label: `Ngày ${d} · Tham quan ${vMorning.name}`,
+      timeRange: '08:00 – 11:30',
+      activity: `Di chuyển tới ${vMorning.name} (${vMorning.address}). ${vMorning.experiences[0]?.title ? `Trải nghiệm: ${vMorning.experiences[0].title}.` : 'Khám phá không gian văn hóa và kỹ thuật thủ công địa phương.'} Chi phí tham khảo: ${formatCost(vMorning.estimatedCost !== null ? Number(vMorning.estimatedCost) : null)}.`,
+      villageSlug: vMorning.slug,
+    });
+
+    itinerary.push({
+      day: d,
+      slotType: 'dining',
       period: 'noon',
-      label: 'Buổi trưa',
+      label: `Ngày ${d} · Nghỉ trưa${isLastDay ? ' & Check-out' : ''}`,
       timeRange: '11:30 – 13:30',
-      activity: `Nghỉ trưa và thưởng thức ẩm thực địa phương khu vực ${primary.province}.${diningText}${restText}${budgetText ? ` Dự trù ngân sách tham khảo: ${budgetText}.` : ' Chi phí ăn uống mang tính tham khảo.'}`,
-    },
-    {
+      activity: `Ăn trưa đặc sản tại ${vMorning.province}.${diningText}${isLastDay ? ' Lưu ý làm thủ tục check-out khách sạn trước 12:00 (hoặc gửi hành lý tại quầy lễ tân).' : ''}`,
+    });
+
+    itinerary.push({
+      day: d,
+      slotType: isLastDay ? 'travel' : 'visit',
       period: 'afternoon',
-      label: 'Buổi chiều',
+      label: isLastDay
+        ? `Ngày ${d} · Tham quan & Di chuyển về`
+        : `Ngày ${d} · Khám phá ${vAfternoon.name}`,
       timeRange: `13:30 – ${endLabel}`,
-      activity: secondary
-        ? `Di chuyển thuận tuyến tới ${secondary.name} (${secondary.address}) để tránh đi vòng. ${secondaryExp ? `Hoạt động gợi ý: ${secondaryExp}.` : 'Khám phá quy trình chế tác và chụp ảnh lưu niệm.'}${extraPlaces} Chi phí tham khảo tại ${primary.name}: ${formatCost(primary.estimatedCost !== null ? Number(primary.estimatedCost) : null)}.`
-        : `Tiếp tục khám phá ${primary.name}, xem công đoạn hoàn thiện sản phẩm và chụp ảnh lưu niệm.${extraPlaces} Thời lượng gợi ý: ${primary.visitDurationMinutes ? `${primary.visitDurationMinutes} phút` : 'Đang cập nhật'}. Chi phí tham khảo: ${formatCost(primary.estimatedCost !== null ? Number(primary.estimatedCost) : null)}.`,
-      villageSlug: (secondary ?? primary).slug,
-    },
-  ];
+      activity: isLastDay
+        ? `Ghé ${vAfternoon.name} (${vAfternoon.address}) mua quà lưu niệm thủ công (tham khảo) và khởi hành về lại ${intake?.departureLocation || 'điểm xuất phát'}${hasIntercity ? ` bằng ${intercity}` : ''}.`
+        : `Tiếp tục trải nghiệm tại ${vAfternoon.name} (${vAfternoon.address}) theo tuyến tối ưu.${extraPlaces}`,
+      villageSlug: vAfternoon.slug,
+    });
+  }
 
   const names = orderedVillages.map((v) => v.name).join(' và ');
-  const reply = `Mình đã tối ưu lộ trình ${durationLabel.toLowerCase()} theo tuyến: ${routeSummary || names}${budgetText ? ` (ngân sách tham khảo: ${budgetText})` : ''}. Lịch trình sắp xếp thuận chiều di chuyển để hạn chế đi vòng.${strategyNote}`;
+  const budgetNote = budgetWarning?.isInsufficient
+    ? ` Lưu ý: ${budgetWarning.message} Bạn có thể xem các gợi ý cắt giảm chi phí bên dưới (hệ thống giữ nguyên lịch ${days} ngày theo lựa chọn của bạn).`
+    : '';
+  const reply = `Mình đã lập lịch trình ${days} ngày (${durationLabel}) theo tuyến tối ưu: ${routeSummary || names}${budgetText ? ` (ngân sách bạn nhập: ${budgetText})` : ''}, tách biệt rõ thời gian di chuyển, check-in khách sạn và tham quan.${budgetNote}`;
 
   return { reply, itinerary };
 }
@@ -751,14 +806,66 @@ export class AiTripPlannerService {
     let savedTripId: string | null = null;
     if (userId && ordered.length > 0) {
       try {
+        const days = inferDurationDays(intake, durationLabel);
+        const participants = Math.max(1, intake?.participantsCount ?? 1);
+        const intercityNorm = normalizeVi(intake?.intercityTransport ?? '');
+        const intercityPerPerson = intercityNorm.includes('may bay')
+          ? 2_200_000
+          : intercityNorm.includes('tau')
+            ? 900_000
+            : intercityNorm.includes('xe khach')
+              ? 500_000
+              : intercityNorm.includes('o to')
+                ? 350_000
+                : 0;
+        const localNorm = normalizeVi(
+          intake?.localTransport ?? intake?.transportMode ?? '',
+        );
+        const localPerDay = localNorm.includes('o to')
+          ? 800_000
+          : localNorm.includes('taxi') || localNorm.includes('grab')
+            ? 350_000
+            : localNorm.includes('xe may')
+              ? 150_000
+              : 50_000;
+        const hotelTotal = 350_000 * Math.max(0, days - 1);
+        const diningTotal = 120_000 * participants * days;
+        const villagesTotal =
+          ordered.reduce(
+            (sum, v) =>
+              sum + (v.estimatedCost ? Number(v.estimatedCost) || 80_000 : 80_000),
+            0,
+          ) * participants;
+        const estimatedTripCostVnd =
+          intercityPerPerson * participants +
+          localPerDay * days +
+          hotelTotal +
+          diningTotal +
+          villagesTotal;
+
+        const dayMap = new Map<number, ItinerarySlot[]>();
+        itinerary.forEach((slot) => {
+          const d = slot.day ?? 1;
+          const list = dayMap.get(d) ?? [];
+          list.push(slot);
+          dayMap.set(d, list);
+        });
+        const groupedDays = Array.from(dayMap.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([day, slots]) => ({
+            day,
+            title: `Ngày ${day}`,
+            slots,
+          }));
+
         const created =
           await this.aiTripPlannerRepository.createPlannedItinerary({
             userId,
             title: `Lộ trình ${ordered.map((v) => v.name).slice(0, 2).join(' & ')}`,
             description: reply,
             region: region ?? ordered[0].region,
-            durationDays: inferDurationDays(intake, durationLabel),
-            estimatedBudget: parseBudgetVnd(budgetText),
+            durationDays: days,
+            estimatedBudget: estimatedTripCostVnd,
             departureAddress: intake?.departureLocation ?? null,
             departureLat: intake?.departureLat ?? null,
             departureLng: intake?.departureLng ?? null,
@@ -773,15 +880,10 @@ export class AiTripPlannerService {
             budgetStrategy: intake?.budgetStrategy ?? null,
             aiAnalysis: reply,
             scheduleData: {
-              days: [
-                {
-                  day: 1,
-                  title: durationLabel,
-                  slots: itinerary,
-                },
-              ],
+              days: groupedDays,
               routeOrder,
               routeSummary,
+              totalCostDisplay: `~${estimatedTripCostVnd.toLocaleString('vi-VN')}đ`,
             } as unknown as Prisma.InputJsonValue,
           });
         savedTripId = created.id;
@@ -871,6 +973,7 @@ export class AiTripPlannerService {
       .filter(Boolean)
       .join('\n');
 
+    const days = inferDurationDays(intake, durationLabel);
     const instruction = [
       'Bạn là trợ lý lên lịch trình làng nghề Apex Culture (100% phi thương mại, tuyệt đối không gợi ý mua bán/giỏ hàng/thanh toán).',
       'Chỉ sử dụng đúng dữ liệu làng nghề sau, tuyệt đối không bịa giờ mở cửa, địa chỉ hay chi phí:',
@@ -878,9 +981,12 @@ export class AiTripPlannerService {
       'Thông tin thu thập từ người dùng:',
       intakeLines,
       `Yêu cầu bổ sung: ${userPrompt}`,
-      'Hãy lập lịch trình thực tế, bao gồm: địa điểm ăn uống, nghỉ ngơi, hoạt động trải nghiệm, các làng nghề theo đúng thứ tự tối ưu và hướng dẫn tuyến đường hợp lý giữa các điểm.',
+      `QUY TẮC BẮT BUỘC:`,
+      `1. Phải tạo ĐỦ ${days} ngày lịch trình (day từ 1 đến ${days}), KHÔNG được tự ý rút ngắn còn 1 ngày.`,
+      `2. Tách riêng các khối thời gian: (a) Di chuyển đến điểm đến (slotType: "travel"), (b) Check-in/nhận phòng khách sạn (slotType: "checkin" — luôn nhắc giờ check-in tiêu chuẩn 14:00, nếu đến sớm có thể gửi hành lý tại lễ tân), (c) Tham quan từng làng nghề (slotType: "visit"), (d) Ăn uống/nghỉ ngơi (slotType: "dining").`,
+      `3. Nếu ngân sách không đủ: chỉ nêu cảnh báo và gợi ý nơi có thể cắt giảm, KHÔNG tự ý thay đổi số ngày hay lựa chọn của người dùng.`,
       'Trả về DUY NHẤT JSON hợp lệ theo schema:',
-      '{"reply":"string ngắn gọn 2-4 câu tiếng Việt tóm tắt tuyến đường và chi phí tham khảo","itinerary":[{"period":"morning|noon|afternoon","label":"string","timeRange":"HH:MM – HH:MM","activity":"string chi tiết gồm di chuyển, hoạt động, ăn uống/nghỉ ngơi","villageSlug":"slug hoặc bỏ trống"}]}',
+      '{"reply":"string ngắn gọn 2-4 câu tiếng Việt tóm tắt tuyến đường và chi phí tham khảo","itinerary":[{"day":1,"slotType":"travel|checkin|visit|dining","period":"morning|noon|afternoon","label":"Ngày X · Tiêu đề ngắn","timeRange":"HH:MM – HH:MM","activity":"string chi tiết","villageSlug":"slug hoặc bỏ trống"}]}',
     ].join('\n');
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -919,6 +1025,8 @@ export class AiTripPlannerService {
         const parsed = JSON.parse(rawText) as {
           reply?: string;
           itinerary?: Array<{
+            day?: number;
+            slotType?: string;
             period?: string;
             label?: string;
             timeRange?: string;
@@ -932,6 +1040,15 @@ export class AiTripPlannerService {
           ? parsed.itinerary
               .filter((s) => s && s.label && s.timeRange && s.activity)
               .map((s) => ({
+                day: typeof s.day === 'number' && s.day >= 1 ? s.day : 1,
+                slotType:
+                  s.slotType === 'travel' ||
+                  s.slotType === 'checkin' ||
+                  s.slotType === 'visit' ||
+                  s.slotType === 'dining' ||
+                  s.slotType === 'custom'
+                    ? s.slotType
+                    : 'visit',
                 period:
                   s.period === 'morning' ||
                   s.period === 'noon' ||
@@ -968,8 +1085,18 @@ export class AiTripPlannerService {
     const villageName = dto.villageName?.trim() || null;
     const budgetVnd = parseBudgetVnd(dto.budget);
     const isBudgetTight = budgetVnd !== null && budgetVnd <= 600_000;
+    const baseCoords = resolveDepartureCoords(province);
+    const withCoords = (item: NearbyPlaceItem, idx: number): NearbyPlaceItem => {
+      if (!baseCoords) return item;
+      const offsetSign = dto.type === 'hotel' ? 1 : -1;
+      return {
+        ...item,
+        latitude: Number((baseCoords.lat + offsetSign * (idx + 1) * 0.008).toFixed(5)),
+        longitude: Number((baseCoords.lng + (idx % 2 === 0 ? 1 : -1) * (idx + 1) * 0.008).toFixed(5)),
+      };
+    };
 
-    const fallbackItems: NearbyPlaceItem[] =
+    const fallbackItems: NearbyPlaceItem[] = (
       dto.type === 'hotel'
         ? [
             {
@@ -1064,7 +1191,8 @@ export class AiTripPlannerService {
               priceRange: '50.000đ – 110.000đ / phần (tham khảo)',
               highlight: 'Thích hợp nghỉ trưa, uống trà thảo mộc & ăn nhẹ',
             },
-          ];
+          ]
+    ).map(withCoords);
 
     const apiKey = this.configService.get<string>('ai.geminiApiKey') || '';
     if (!apiKey) {
@@ -1130,7 +1258,8 @@ export class AiTripPlannerService {
                 distanceText: String(x.distanceText || `Khu vực ${province}`),
                 priceRange: String(x.priceRange),
                 highlight: String(x.highlight || 'Phù hợp lịch trình làng nghề'),
-              }));
+              }))
+              .map(withCoords);
             if (items.length > 0) {
               return {
                 type: dto.type,
