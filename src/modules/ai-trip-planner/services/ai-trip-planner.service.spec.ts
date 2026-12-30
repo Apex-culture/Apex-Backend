@@ -124,4 +124,52 @@ describe('AiTripPlannerService (AV-21)', () => {
     expect(result.matched).toBe(false);
     expect(result.suggestedVillages).toHaveLength(0);
   });
+
+  it('optimizes route order from departure location and synthesizes full intake details', async () => {
+    const villagesWithCoords = [
+      {
+        ...SAMPLE_VILLAGES[0],
+        latitude: 10.37,
+        longitude: 105.55,
+      },
+      {
+        ...SAMPLE_VILLAGES[1],
+        latitude: 15.87,
+        longitude: 108.32,
+      },
+    ];
+    repository.findActiveVillagesForChat.mockResolvedValue(
+      villagesWithCoords as unknown as Awaited<
+        ReturnType<AiTripPlannerRepository['findActiveVillagesForChat']>
+      >,
+    );
+
+    const result = await service.chat({
+      content: 'Lên lịch trình từ Hà Nội',
+      intake: {
+        departureLocation: 'Hà Nội',
+        startTime: '07:30',
+        endTime: '18:00',
+        participantsCount: 3,
+        budget: '800.000đ / người',
+        transportMode: 'Ô tô',
+        diningPreference: 'Đặc sản địa phương',
+        restPreference: 'Nghỉ trưa gần điểm tham quan',
+        activityInterests: ['Làm thủ công', 'Ẩm thực'],
+        desiredVillageIds: [SAMPLE_VILLAGES[0].id, SAMPLE_VILLAGES[1].id],
+        desiredPlaces: ['Phố cổ Hội An'],
+      },
+    });
+
+    expect(result.matched).toBe(true);
+    // From Hà Nội (~21.02, 105.85), Quảng Nam (15.87, 108.32) is much closer than Đồng Tháp (10.37, 105.55)
+    expect(result.routeOrder[0].villageSlug).toBe('lang-moc-kim-bong');
+    expect(result.routeOrder[1].villageSlug).toBe('lang-chieu-dinh-yen');
+    expect(result.routeSummary).toContain('Hà Nội → Làng mộc Kim Bồng');
+    expect(result.itinerary[0].timeRange).toContain('07:30');
+    expect(result.itinerary[0].activity).toContain('Ô tô');
+    expect(result.itinerary[0].activity).toContain('3 người');
+    expect(result.itinerary[1].activity).toContain('Đặc sản địa phương');
+    expect(result.itinerary[2].activity).toContain('Phố cổ Hội An');
+  });
 });
