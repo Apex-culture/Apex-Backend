@@ -21,4 +21,9 @@ export default () => ({
     ttl: parseInt(process.env.THROTTLE_TTL || '60000', 10),
     limit: parseInt(process.env.THROTTLE_LIMIT || '60', 10),
   },
+  ai: {
+    geminiApiKey: process.env.GEMINI_API_KEY || '',
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-flash-lite-latest',
+    timeoutMs: parseInt(process.env.AI_TIMEOUT_MS || '15000', 10),
+  },
 });
