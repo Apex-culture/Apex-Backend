@@ -98,7 +98,7 @@ export class CommentsController {
   @Post(':commentId/like')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
-  @Roles(UserRole.MEMBER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Roles(UserRole.MEMBER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Toggle like for an active comment' })
   toggleLike(
     @CurrentUser() user: JwtPayload,

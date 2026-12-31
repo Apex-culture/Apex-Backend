@@ -8,6 +8,8 @@ const COMMENT_AUTHOR_SELECT = {
   fullName: true,
   avatarUrl: true,
   role: true,
+  isVerifiedArtisan: true,
+  artisanTickStatus: true,
   artisanProfile: {
     select: {
       verificationStatus: true,
@@ -55,6 +57,8 @@ interface RawCommentWithRelations {
     fullName: string;
     avatarUrl: string | null;
     role: string;
+    isVerifiedArtisan?: boolean;
+    artisanTickStatus?: string | null;
     artisanProfile: { verificationStatus: VerificationStatus } | null;
   };
   likes?: { id: string }[];
@@ -92,6 +96,8 @@ function mapComment(
       avatarUrl: author.avatarUrl,
       role: author.role,
       isVerifiedArtisan:
+        Boolean(author.isVerifiedArtisan) ||
+        author.artisanTickStatus === 'APPROVED' ||
         artisanProfile?.verificationStatus === VerificationStatus.APPROVED,
     },
     replies: mappedReplies,
