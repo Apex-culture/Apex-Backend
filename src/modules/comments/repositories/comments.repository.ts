@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PostStatus, VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
+import type { CommentSortOrder } from '../dto/get-comments-query.dto';
 
 const COMMENT_AUTHOR_SELECT = {
   id: true,
@@ -20,6 +21,10 @@ export interface MappedComment {
   parentId: string | null;
   content: string;
   isEdited: boolean;
+  likesCount: number;
+  likes_count: number;
+  isLiked: boolean;
+  is_liked: boolean;
   createdAt: Date;
   updatedAt: Date;
   isOwner: boolean;
@@ -31,6 +36,8 @@ export interface MappedComment {
     role: string;
     isVerifiedArtisan: boolean;
   };
+  replies: MappedComment[];
+  repliesCount: number;
 }
 
 interface RawCommentWithRelations {
@@ -39,6 +46,7 @@ interface RawCommentWithRelations {
   authorId: string;
   parentId: string | null;
   content: string;
+  likesCount?: number;
   isEdited: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -49,7 +57,9 @@ interface RawCommentWithRelations {
     role: string;
     artisanProfile: { verificationStatus: VerificationStatus } | null;
   };
+  likes?: { id: string }[];
   reports?: { id: string }[];
+  replies?: RawCommentWithRelations[];
 }
 
 function mapComment(
@@ -57,12 +67,21 @@ function mapComment(
   viewerUserId?: string,
 ): MappedComment {
   const { artisanProfile, ...author } = comment.author;
+  const mappedReplies = (comment.replies ?? []).map((reply) =>
+    mapComment(reply, viewerUserId),
+  );
+  const likesCount = comment.likesCount ?? 0;
+  const isLiked = Boolean(comment.likes?.length);
   return {
     id: comment.id,
     postId: comment.postId,
     parentId: comment.parentId,
     content: comment.content,
     isEdited: comment.isEdited,
+    likesCount,
+    likes_count: likesCount,
+    isLiked,
+    is_liked: isLiked,
     createdAt: comment.createdAt,
     updatedAt: comment.updatedAt,
     isOwner: Boolean(viewerUserId && comment.authorId === viewerUserId),
@@ -75,6 +94,8 @@ function mapComment(
       isVerifiedArtisan:
         artisanProfile?.verificationStatus === VerificationStatus.APPROVED,
     },
+    replies: mappedReplies,
+    repliesCount: mappedReplies.length,
   };
 }
 
@@ -105,37 +126,72 @@ export class CommentsRepository {
     page: number,
     limit: number,
     viewerUserId?: string,
+    sort: CommentSortOrder = 'newest',
   ) {
     const post = await this.findPublishedPostById(postId);
     if (!post) {
       return null;
     }
 
-    const where = {
+    const activeWhere = {
       postId,
       deletedAt: null,
       isHidden: false,
     };
 
-    const [rows, total] = await Promise.all([
+    const topLevelWhere = {
+      ...activeWhere,
+      parentId: null,
+    };
+
+    const viewerInclude = viewerUserId
+      ? {
+          reports: {
+            where: { reporterId: viewerUserId },
+            select: { id: true },
+          },
+          likes: {
+            where: { userId: viewerUserId },
+            select: { id: true },
+          },
+        }
+      : {};
+
+    const orderBy =
+      sort === 'oldest'
+        ? [{ createdAt: 'asc' as const }, { id: 'asc' as const }]
+        : sort === 'top'
+          ? [
+              { likesCount: 'desc' as const },
+              { createdAt: 'desc' as const },
+              { id: 'desc' as const },
+            ]
+          : [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
+
+    const [rows, topLevelTotal, total] = await Promise.all([
       this.prisma.comment.findMany({
-        where,
+        where: topLevelWhere,
         include: {
           author: { select: COMMENT_AUTHOR_SELECT },
-          ...(viewerUserId
-            ? {
-                reports: {
-                  where: { reporterId: viewerUserId },
-                  select: { id: true },
-                },
-              }
-            : {}),
+          ...viewerInclude,
+          replies: {
+            where: {
+              deletedAt: null,
+              isHidden: false,
+            },
+            include: {
+              author: { select: COMMENT_AUTHOR_SELECT },
+              ...viewerInclude,
+            },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy,
         skip: (page - 1) * limit,
         take: limit,
       }),
-      this.prisma.comment.count({ where }),
+      this.prisma.comment.count({ where: topLevelWhere }),
+      this.prisma.comment.count({ where: activeWhere }),
     ]);
 
     return {
@@ -144,7 +200,8 @@ export class CommentsRepository {
         page,
         limit,
         total,
-        hasMore: page * limit < total,
+        topLevelTotal,
+        hasMore: page * limit < topLevelTotal,
       },
     };
   }
@@ -172,6 +229,7 @@ export class CommentsRepository {
         return null;
       }
 
+      let resolvedParentId: string | null = null;
       if (parentId) {
         const parent = await transaction.comment.findFirst({
           where: {
@@ -180,18 +238,19 @@ export class CommentsRepository {
             deletedAt: null,
             isHidden: false,
           },
-          select: { id: true },
+          select: { id: true, parentId: true },
         });
         if (!parent) {
           return { invalidParent: true as const };
         }
+        resolvedParentId = parent.parentId ?? parent.id;
       }
 
       const created = await transaction.comment.create({
         data: {
           postId,
           authorId,
-          parentId: parentId ?? null,
+          parentId: resolvedParentId,
           content,
           isEdited: false,
         },
@@ -266,13 +325,14 @@ export class CommentsRepository {
         SELECT id FROM posts WHERE id = ${postId}::uuid FOR UPDATE
       `;
 
+      const now = new Date();
       const deleted = await transaction.comment.updateMany({
         where: {
           id: commentId,
           deletedAt: null,
         },
         data: {
-          deletedAt: new Date(),
+          deletedAt: now,
         },
       });
 
@@ -280,26 +340,142 @@ export class CommentsRepository {
         return null;
       }
 
-      await transaction.post.updateMany({
+      const deletedReplies = await transaction.comment.updateMany({
         where: {
-          id: postId,
-          commentsCount: { gt: 0 },
+          parentId: commentId,
+          deletedAt: null,
         },
         data: {
-          commentsCount: { decrement: 1 },
+          deletedAt: now,
         },
       });
 
-      const updatedPost = await transaction.post.findUnique({
+      const totalRemoved = deleted.count + deletedReplies.count;
+      const currentPost = await transaction.post.findUnique({
         where: { id: postId },
         select: { commentsCount: true },
+      });
+      const nextCount = Math.max(
+        0,
+        (currentPost?.commentsCount ?? 0) - totalRemoved,
+      );
+
+      await transaction.post.update({
+        where: { id: postId },
+        data: {
+          commentsCount: nextCount,
+        },
       });
 
       return {
         deletedCommentId: commentId,
         postId,
-        commentsCount: updatedPost?.commentsCount ?? 0,
+        commentsCount: nextCount,
       };
     });
+  }
+
+  toggleCommentLike(userId: string, commentId: string) {
+    return this.prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw<{ id: string }[]>`
+        SELECT id FROM comments WHERE id = ${commentId}::uuid FOR UPDATE
+      `;
+
+      const comment = await transaction.comment.findFirst({
+        where: {
+          id: commentId,
+          deletedAt: null,
+          isHidden: false,
+          post: {
+            status: PostStatus.PUBLISHED,
+            deletedAt: null,
+          },
+        },
+        select: { id: true, postId: true },
+      });
+      if (!comment) {
+        return null;
+      }
+
+      const existing = await transaction.commentLike.findUnique({
+        where: {
+          commentId_userId: { commentId, userId },
+        },
+        select: { id: true },
+      });
+
+      if (existing) {
+        await transaction.commentLike.delete({ where: { id: existing.id } });
+        await transaction.comment.updateMany({
+          where: { id: commentId, likesCount: { gt: 0 } },
+          data: { likesCount: { decrement: 1 } },
+        });
+        const updated = await transaction.comment.findUnique({
+          where: { id: commentId },
+          select: { likesCount: true },
+        });
+        return {
+          commentId,
+          postId: comment.postId,
+          isLiked: false,
+          likesCount: updated?.likesCount ?? 0,
+        };
+      }
+
+      await transaction.commentLike.create({
+        data: { commentId, userId },
+      });
+      const updated = await transaction.comment.update({
+        where: { id: commentId },
+        data: { likesCount: { increment: 1 } },
+        select: { likesCount: true },
+      });
+      return {
+        commentId,
+        postId: comment.postId,
+        isLiked: true,
+        likesCount: updated.likesCount,
+      };
+    });
+  }
+
+  async findCommentLikes(commentId: string) {
+    const comment = await this.prisma.comment.findFirst({
+      where: {
+        id: commentId,
+        deletedAt: null,
+        isHidden: false,
+      },
+      select: { id: true, likesCount: true },
+    });
+    if (!comment) {
+      return null;
+    }
+
+    const likes = await this.prisma.commentLike.findMany({
+      where: { commentId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        user: { select: COMMENT_AUTHOR_SELECT },
+      },
+      take: 100,
+    });
+
+    return {
+      commentId,
+      total: likes.length,
+      users: likes.map((like) => {
+        const { artisanProfile, ...author } = like.user;
+        return {
+          id: author.id,
+          fullName: author.fullName,
+          avatarUrl: author.avatarUrl,
+          role: author.role,
+          isVerifiedArtisan:
+            artisanProfile?.verificationStatus === VerificationStatus.APPROVED,
+          likedAt: like.createdAt,
+        };
+      }),
+    };
   }
 }

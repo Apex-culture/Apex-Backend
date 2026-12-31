@@ -17,6 +17,8 @@ describe('CommentsService', () => {
     updateCommentContent: jest.Mock;
     mapExistingComment: jest.Mock;
     softDeleteComment: jest.Mock;
+    toggleCommentLike: jest.Mock;
+    findCommentLikes: jest.Mock;
   };
 
   const baseComment = {
@@ -51,6 +53,8 @@ describe('CommentsService', () => {
       updateCommentContent: jest.fn(),
       mapExistingComment: jest.fn(),
       softDeleteComment: jest.fn(),
+      toggleCommentLike: jest.fn(),
+      findCommentLikes: jest.fn(),
     };
     service = new CommentsService(repository as unknown as CommentsRepository);
   });
@@ -259,6 +263,68 @@ describe('CommentsService', () => {
       await expect(
         service.deleteComment('comment-1', 'user-1', UserRole.MEMBER),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('toggleCommentLike', () => {
+    it('toggles comment like and returns updated count', async () => {
+      repository.toggleCommentLike.mockResolvedValue({
+        commentId: 'comment-1',
+        postId: 'post-1',
+        isLiked: true,
+        likesCount: 3,
+      });
+
+      const result = await service.toggleCommentLike('comment-1', 'user-1');
+
+      expect(repository.toggleCommentLike).toHaveBeenCalledWith(
+        'user-1',
+        'comment-1',
+      );
+      expect(result).toMatchObject({
+        commentId: 'comment-1',
+        isLiked: true,
+        likesCount: 3,
+      });
+    });
+
+    it('throws NotFoundException when comment does not exist', async () => {
+      repository.toggleCommentLike.mockResolvedValue(null);
+
+      await expect(
+        service.toggleCommentLike('comment-missing', 'user-1'),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getCommentLikes', () => {
+    it('returns users who liked a comment', async () => {
+      repository.findCommentLikes.mockResolvedValue({
+        commentId: 'comment-1',
+        total: 1,
+        users: [
+          {
+            id: 'user-1',
+            fullName: 'Nguyễn Minh Anh',
+            avatarUrl: null,
+            role: UserRole.MEMBER,
+            isVerifiedArtisan: false,
+            likedAt: new Date('2026-12-30T02:00:00.000Z'),
+          },
+        ],
+      });
+
+      const result = await service.getCommentLikes('comment-1');
+      expect(result.total).toBe(1);
+      expect(result.users[0].fullName).toBe('Nguyễn Minh Anh');
+    });
+
+    it('throws NotFoundException when comment is missing', async () => {
+      repository.findCommentLikes.mockResolvedValue(null);
+
+      await expect(service.getCommentLikes('missing')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

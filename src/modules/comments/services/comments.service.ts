@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PostStatus, UserRole } from '@prisma/client';
 import { COMMENT_MAX_LENGTH } from '../dto/create-comment.dto';
+import type { CommentSortOrder } from '../dto/get-comments-query.dto';
 import { CommentsRepository } from '../repositories/comments.repository';
 
 @Injectable()
@@ -38,12 +39,14 @@ export class CommentsService {
     page = 1,
     limit = 20,
     viewerUserId?: string,
+    sort: CommentSortOrder = 'newest',
   ) {
     const result = await this.commentsRepository.findByPostIdPaginated(
       postId,
       page,
       limit,
       viewerUserId,
+      sort,
     );
     if (!result) {
       throw new NotFoundException('Bài viết không còn khả dụng.');
@@ -145,5 +148,35 @@ export class CommentsService {
       commentsCount: deleted.commentsCount,
       comments_count: deleted.commentsCount,
     };
+  }
+
+  async toggleCommentLike(commentId: string, userId: string) {
+    await this.ensureActiveUser(userId);
+
+    const result = await this.commentsRepository.toggleCommentLike(
+      userId,
+      commentId,
+    );
+    if (!result) {
+      throw new NotFoundException('Bình luận không còn tồn tại.');
+    }
+
+    return {
+      commentId: result.commentId,
+      comment_id: result.commentId,
+      postId: result.postId,
+      isLiked: result.isLiked,
+      is_liked: result.isLiked,
+      likesCount: result.likesCount,
+      likes_count: result.likesCount,
+    };
+  }
+
+  async getCommentLikes(commentId: string) {
+    const result = await this.commentsRepository.findCommentLikes(commentId);
+    if (!result) {
+      throw new NotFoundException('Bình luận không còn tồn tại.');
+    }
+    return result;
   }
 }
