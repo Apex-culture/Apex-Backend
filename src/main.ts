@@ -38,7 +38,20 @@ async function bootstrap() {
   app.setGlobalPrefix('api/v1');
 
   app.enableCors({
-    origin: corsOrigins,
+    origin:
+      nodeEnv === 'development'
+        ? (origin, callback) => {
+            if (
+              !origin ||
+              corsOrigins.includes(origin) ||
+              /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+            ) {
+              callback(null, true);
+              return;
+            }
+            callback(null, false);
+          }
+        : corsOrigins,
     credentials: true,
   });
 

@@ -10,7 +10,16 @@ export class ItinerariesService {
     return this.itinerariesRepository.findByUser(userId);
   }
 
-  create(userId: string, dto: CreateItineraryDto) {
+  async create(userId: string, dto: CreateItineraryDto) {
+    if (dto.existingId) {
+      const existing = await this.itinerariesRepository.findByIdAndUser(
+        dto.existingId,
+        userId,
+      );
+      if (existing) {
+        return this.itinerariesRepository.updateById(existing.id, dto);
+      }
+    }
     return this.itinerariesRepository.create(userId, dto);
   }
 
