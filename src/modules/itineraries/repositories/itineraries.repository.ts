@@ -31,6 +31,20 @@ export class ItinerariesRepository {
     });
   }
 
+  updateById(id: string, dto: CreateItineraryDto) {
+    return this.prisma.itinerary.update({
+      where: { id },
+      data: {
+        title: dto.title,
+        description: dto.description ?? null,
+        region: dto.region ?? null,
+        durationDays: dto.durationDays ?? null,
+        estimatedBudget: dto.estimatedBudget ?? null,
+        scheduleData: dto.scheduleData as Prisma.InputJsonValue,
+      },
+    });
+  }
+
   findByIdAndUser(id: string, userId: string) {
     return this.prisma.itinerary.findFirst({
       where: { id, userId, deletedAt: null },

@@ -15,6 +15,11 @@ export class CreateItineraryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
+  existingId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
   sessionId?: string;
 
   @ApiProperty({ example: 'Khám phá làng gốm Bát Tràng 1 ngày' })
